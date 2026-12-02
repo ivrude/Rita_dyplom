@@ -1,0 +1,14 @@
+# Основні залежності (ставляться через pip)
+numpy>=1.26
+scipy>=1.11
+pandas>=2.1
+networkx>=3.2
+python-igraph>=0.11
+networkit>=11.0
+matplotlib>=3.8
+seaborn>=0.13
+scikit-learn>=1.3
+tqdm>=4.66
+pyyaml>=6.0
+python-louvain>=0.16
+numba>=0.59
