@@ -30,6 +30,7 @@ from pps.estimation import (
     TARGETS,
     design_pi,
     empirical_pi,
+    has_design,
     ht_estimates,
     inclusion_counts,
     local_triangles,
@@ -154,6 +155,18 @@ def report(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
     return {"long": pd.DataFrame(out).reset_index()}
 
 
+def complete_datasets(path: Path, expected: int) -> set[str]:
+    """Датасети з повним набором рядків; рядки неповних датасетів видаляються з файлу."""
+    if not path.exists() or path.stat().st_size == 0:
+        return set()
+    df = pd.read_csv(path)
+    sizes = df.groupby("dataset").size()
+    done = {str(d) for d, k in sizes.items() if k == expected}
+    if len(done) < len(sizes):
+        df[df.dataset.astype(str).isin(done)].to_csv(path, index=False)
+    return done
+
+
 def main(argv: Sequence[str] | None = None) -> Path:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--config", type=Path, default=rb.DEFAULT_CONFIG)
@@ -176,8 +189,10 @@ def main(argv: Sequence[str] | None = None) -> Path:
             get_sampler(me)
         base_seed = int(cfg.get("seed", 0))
         done: set[str] = set()
-        if args.resume and args.out.exists() and args.out.stat().st_size:
-            done = set(pd.read_csv(args.out).dataset.astype(str))
+        if args.resume:
+            n_pi = sum(len(PI_TYPES) - (not has_design(me)) for me in args.methods)
+            expected = n_pi * len(args.rhos) * args.runs
+            done = complete_datasets(args.out, expected)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         with args.out.open("a" if done else "w", newline="", encoding="utf-8") as fh:
             writer = csv.DictWriter(fh, fieldnames=columns())

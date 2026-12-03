@@ -18,6 +18,9 @@
 - `src/pps/samplers/` — базові RN, RE, RW, MHRW, FF (готово, є тести); реєстр `SAMPLERS`
 - `src/pps/samplers/pps/` — PPS етапи 1–3: `profiling.py`, `stratified.py`, `correction.py`;
   варіанти для абляції: pps, pps_nocorr, pps_prop, pps_prop_nocorr, pps_degstrata, pps_t1
+- `src/pps/estimation.py` — PPS етап 4: HT-оцінки n, m, d̄, трикутників, кластеризації,
+  розподілу степенів; π: naive (√ρ), design (за схемою семплера; PPS — n_h/N_h), empirical
+  (R пробних запусків, seed 10000+). Вузол S несе d_i і t_i з G.
 - `src/pps/experiments/` — `run_baselines.py` (будь-які методи з `SAMPLERS`),
   `analyze.py` (зведення + тест Вілкоксона з поправкою Холма проти найкращого базового)
 - `docs/experiments.md` — план E1–E8 (запропоновано Claude, погоджено як основу)
@@ -60,7 +63,7 @@
 - E2/E3: `run_baselines --methods pps pps_nocorr ... --out results/tables/pps.csv`, потім `analyze`
 - E4 виконано (розд. 10 practical_part.md): k=2–3 оптимальні, страти суттєві, TV(страт) у J зайвий,
   kcore у J покращує D, але в 12–52 рази повільніше → потрібна інкрементна k-ядерність
-- PPS етап 4 (оцінювачі Горвіца–Томпсона) → E5; етап 5 (CSR + різницеве кодування) → E7
+- E5: `run_estimators.py` → `results/tables/estimators.csv`; етап 5 (CSR + різницеве кодування) → E7
 
 ## Виконано (тиждень 3)
 Базові семплери, метрики та `run_baselines.py` → `results/tables/baselines.csv`

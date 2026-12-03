@@ -8,6 +8,7 @@ from pps._csr import to_csr
 from pps.estimation import (
     design_pi,
     empirical_pi,
+    has_design,
     ht_estimates,
     inclusion_counts,
     local_clustering,
@@ -85,6 +86,7 @@ def test_design_pi_shapes_and_values(graph):
     re = design_pi("random_edge", idx, deg, m, 0.1)
     assert np.allclose(re, 1 - 0.9 ** deg[idx])
     assert design_pi("forest_fire", idx, deg, m, 0.1) is None
+    assert not has_design("forest_fire") and has_design("pps_nocorr")
     strata = np.arange(n) % 2
     p = design_pi("pps", idx, deg, m, 0.1, strata)
     # idx — лише парні позиції → страта 0 повністю представлена на 1/2
@@ -154,3 +156,10 @@ def test_run_estimators_small(tmp_path, monkeypatch):
     # --resume не дублює вже пораховані датасети
     re_.main([*args, "--resume"])
     assert len(pd.read_csv(out)) == len(df)
+    # ... а неповний датасет (перерваний запуск) видаляє й перераховує
+    df.iloc[:5].to_csv(out, index=False)
+    re_.main([*args, "--resume"])
+    df2 = pd.read_csv(out)
+    assert len(df2) == len(df)
+    pd.testing.assert_frame_equal(df2.drop(columns="ks_degree"), df.drop(columns="ks_degree"))
+    assert re_.complete_datasets(tmp_path / "none.csv", 1) == set()

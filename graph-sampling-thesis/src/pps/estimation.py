@@ -42,6 +42,11 @@ def naive_pi(k: int, rho: float) -> np.ndarray:
     return np.full(k, np.sqrt(rho))
 
 
+def has_design(method: str) -> bool:
+    """Чи має метод аналітичне наближення π (design_pi не повертає None)."""
+    return method in (*_UNIFORM, "random_walk", "random_edge") or method.startswith("pps")
+
+
 def design_pi(
     method: str,
     idx: np.ndarray,
@@ -58,6 +63,8 @@ def design_pi(
       π_i = 1 − (1 − ρ)^{d_i};
     - pps*: стратифікована схема, π_i = n_h / N_h для страти h вузла i (потрібні strata).
     """
+    if not has_design(method):
+        return None
     n, k = len(degree), len(idx)
     if k == 0:
         return np.zeros(0)
@@ -74,7 +81,7 @@ def design_pi(
         taken = np.bincount(strata[idx], minlength=len(sizes))
         h = strata[idx]
         return taken[h] / sizes[h]
-    return None
+    raise AssertionError(method)
 
 
 def empirical_pi(counts: np.ndarray, n_pilot: int, idx: np.ndarray) -> np.ndarray:
