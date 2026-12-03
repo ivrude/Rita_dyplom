@@ -17,7 +17,11 @@
 - **naive** — вибірку вважають рівномірною: π_i ≡ √ρ (для бюджету ρ·m ребер в індукованому
   підграфі рівномірна вибірка вузлів має частку ≈ √ρ). Це «оцінка без поправок».
 - **design** — аналітичне наближення за схемою семплера (див. design_pi); для PPS це
-  ймовірність у страті n_h / N_h. Для FF аналітичного виразу немає.
+  частка вибраних вузлів у страті семплера (спільноті), n_h / N_h. Для FF виразу немає.
+- **poststrat** — пост-стратифікація для будь-якого семплера: клітинки c = «спільнота ×
+  логарифмічний інтервал степеня в G», π_i = n_c / N_c. Потрібні лише d_i вузлів вибірки
+  і таблиця розмірів клітинок N_c (сотні чисел), які зберігаються разом із S. Виправляє
+  зсув за степенем, який дають локальне зростання й турнірний вибір (E5).
 - **empirical** — частоти включення за R пробними запусками з іншими seed:
   π̂_i = (c_i + 1) / (R + 1), де c_i — кількість пробних вибірок із вузлом i
   (+1 — сама оцінювана вибірка, тож π̂_i > 0).
@@ -32,7 +36,7 @@ import scipy.sparse as sp
 TARGETS: tuple[str, ...] = (
     "n", "m", "mean_degree", "triangles", "triangles_sub", "avg_clustering",
 )
-PI_TYPES: tuple[str, ...] = ("naive", "design", "empirical")
+PI_TYPES: tuple[str, ...] = ("naive", "design", "poststrat", "empirical")
 
 _UNIFORM = ("random_node", "mhrw")
 
@@ -77,11 +81,18 @@ def design_pi(
     if method.startswith("pps"):
         if strata is None:
             raise ValueError("для PPS потрібні страти G (strata)")
-        sizes = np.bincount(strata, minlength=int(strata.max()) + 1)
-        taken = np.bincount(strata[idx], minlength=len(sizes))
-        h = strata[idx]
-        return taken[h] / sizes[h]
+        return stratified_pi(idx, strata)
     raise AssertionError(method)
+
+
+def stratified_pi(idx: np.ndarray, cells: np.ndarray) -> np.ndarray:
+    """π_i = n_c / N_c: частка вибраних вузлів у клітинці c вузла i (cells — для всіх вузлів G)."""
+    if len(idx) == 0:
+        return np.zeros(0)
+    sizes = np.bincount(cells, minlength=int(cells.max()) + 1)
+    taken = np.bincount(cells[idx], minlength=len(sizes))
+    c = cells[idx]
+    return taken[c] / sizes[c]
 
 
 def empirical_pi(counts: np.ndarray, n_pilot: int, idx: np.ndarray) -> np.ndarray:

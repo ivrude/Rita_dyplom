@@ -14,6 +14,7 @@ from pps.estimation import (
     local_clustering,
     local_triangles,
     naive_pi,
+    stratified_pi,
     true_values,
     weighted_ks,
     weighted_triangles,
@@ -96,6 +97,29 @@ def test_design_pi_shapes_and_values(graph):
     assert np.allclose(naive_pi(5, 0.04), 0.2)
 
 
+def test_stratified_pi():
+    cells = np.array([0, 0, 0, 0, 1, 1, 2])
+    p = stratified_pi(np.array([0, 1, 4]), cells)
+    assert np.allclose(p, [0.5, 0.5, 0.5])
+    assert len(stratified_pi(np.zeros(0, dtype=np.int64), cells)) == 0
+
+
+def test_pps_poststrat_fixes_degree_bias(graph):
+    """Страти семплера (спільноти) не прибирають зсув за степенем; клітинки «спільнота ×
+    степінь» — прибирають (E5)."""
+    gp1, gp6 = get_profile(graph, n_deg_bins=1), get_profile(graph, n_deg_bins=6)
+    tri = local_triangles(gp1.adj)
+    err_d, err_p = [], []
+    for s in range(10):
+        idx = _idx(graph, get_sampler("pps")(graph, 0.1, s))
+        pd_ = design_pi("pps", idx, gp1.degree, gp1.m, 0.1, gp1.strata)
+        pp = stratified_pi(idx, gp6.strata)
+        true = gp1.degree.mean()
+        err_d.append(ht_estimates(gp1.adj, idx, pd_, gp1.degree, tri)["mean_degree"] / true - 1)
+        err_p.append(ht_estimates(gp1.adj, idx, pp, gp1.degree, tri)["mean_degree"] / true - 1)
+    assert abs(np.mean(err_p)) < abs(np.mean(err_d))
+
+
 def test_empirical_pi_and_counts():
     c = inclusion_counts([np.array([0, 1]), np.array([1, 2])], 4)
     assert c.tolist() == [1, 2, 1, 0]
@@ -121,7 +145,7 @@ def test_ht_corrects_random_walk_degree_bias(graph):
 
 
 def test_pps_design_pi_uses_profile_strata(graph):
-    gp = get_profile(graph)
+    gp = get_profile(graph, n_deg_bins=1)   # страти семплера pps
     idx = _idx(graph, get_sampler("pps")(graph, 0.1, 0))
     pi = design_pi("pps", idx, gp.degree, gp.m, 0.1, gp.strata)
     est = ht_estimates(gp.adj, idx, pi, gp.degree, local_triangles(gp.adj))
@@ -145,9 +169,9 @@ def test_run_estimators_small(tmp_path, monkeypatch):
     re_.main(args)
     df = pd.read_csv(out)
     assert list(df.columns) == re_.columns()
-    # RN і PPS: 3 типи π; FF — без design
-    assert len(df) == 2 * (3 + 2 + 3)
-    assert set(df[df.method == "forest_fire"].pi) == {"naive", "empirical"}
+    # RN і PPS: 4 типи π; FF — без design
+    assert len(df) == 2 * (4 + 3 + 4)
+    assert set(df[df.method == "forest_fire"].pi) == {"naive", "poststrat", "empirical"}
     assert set(df.seed) == {42, 43}
     rn = df[(df.method == "random_node") & (df.pi == "design")]
     assert np.allclose(rn.err_n, 0.0)                    # π = |S|/n → n̂ = n точно

@@ -35,6 +35,7 @@ from pps.estimation import (
     inclusion_counts,
     local_triangles,
     naive_pi,
+    stratified_pi,
     true_values,
 )
 from pps.experiments import run_baselines as rb
@@ -72,13 +73,14 @@ def columns() -> list[str]:
 
 def estimate_rows(
     a: Any, degree: np.ndarray, tri: np.ndarray, m: int, strata: np.ndarray,
-    truth: dict[str, float],
+    cells: np.ndarray, truth: dict[str, float],
     method: str, rho: float, idx: np.ndarray, counts: np.ndarray, n_pilot: int,
 ) -> list[dict[str, Any]]:
     """Рядки CSV для однієї вибірки: по одному на кожен доступний тип π."""
     pis = {
         "naive": naive_pi(len(idx), rho),
         "design": design_pi(method, idx, degree, m, rho, strata),
+        "poststrat": stratified_pi(idx, cells),
         "empirical": empirical_pi(counts, n_pilot, idx) if n_pilot else None,
     }
     rows = []
@@ -102,7 +104,8 @@ def run_dataset(
 ) -> None:
     t0 = time.perf_counter()
     G = load_edgelist(rb.dataset_path(ds))
-    gp = get_profile(G)                       # ті самі страти, що й у семплера pps
+    gp = get_profile(G, n_deg_bins=1)          # страти семплера pps (лише спільноти)
+    cells = get_profile(G, n_deg_bins=6).strata  # клітинки пост-стратифікації
     if gp.csr.nodes != list(G.nodes()):
         raise RuntimeError("порядок вузлів профілю не збігається з G.nodes()")
     a, degree, m = gp.adj, gp.degree, gp.m
@@ -129,8 +132,9 @@ def run_dataset(
                     counts[(me, r)] = inclusion_counts(pending.pop((me, r)), len(degree))
             else:
                 c = counts.get((me, r), np.zeros(len(degree), dtype=np.int64))
-                for row in estimate_rows(a, degree, tri, m, gp.strata, truth, me, r, idx, c,
-                                         n_pilot):
+                rows = estimate_rows(a, degree, tri, m, gp.strata, cells, truth, me, r, idx,
+                                     c, n_pilot)
+                for row in rows:
                     writer.writerow({"dataset": ds, "run": seed - base_seed, "seed": seed,
                                      **row})
                 fh.flush()
@@ -190,7 +194,8 @@ def main(argv: Sequence[str] | None = None) -> Path:
         base_seed = int(cfg.get("seed", 0))
         done: set[str] = set()
         if args.resume:
-            n_pi = sum(len(PI_TYPES) - (not has_design(me)) for me in args.methods)
+            n_pi = sum(len(PI_TYPES) - (not has_design(me)) - (args.pilot == 0)
+                       for me in args.methods)
             expected = n_pi * len(args.rhos) * args.runs
             done = complete_datasets(args.out, expected)
         args.out.parent.mkdir(parents=True, exist_ok=True)
