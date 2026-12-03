@@ -15,8 +15,12 @@
 - `src/pps/metrics/` — `profile`, відстані, `compare_profiles` (готово, є тести).
   d_k: degree/clustering/kcore — KS; eff_diameter — |a−b|/max; communities — 1−NMI (Лувен)
   на спільних вузлах; pagerank — (1−Спірмен)/2 на спільних вузлах. D — середнє з вагами λ.
-- `src/pps/samplers/` — базові RN, RE, RW, MHRW, FF (готово, є тести); реєстр `SAMPLERS`. PPS — далі
-- `src/pps/experiments/` — запуск експериментів E1–E8; `run_baselines.py` (готово)
+- `src/pps/samplers/` — базові RN, RE, RW, MHRW, FF (готово, є тести); реєстр `SAMPLERS`
+- `src/pps/samplers/pps/` — PPS етапи 1–3: `profiling.py`, `stratified.py`, `correction.py`;
+  варіанти для абляції: pps, pps_nocorr, pps_prop, pps_prop_nocorr, pps_degstrata, pps_t1
+- `src/pps/experiments/` — `run_baselines.py` (будь-які методи з `SAMPLERS`),
+  `analyze.py` (зведення + тест Вілкоксона з поправкою Холма проти найкращого базового)
+- `docs/experiments.md` — план E1–E8 (запропоновано Claude, погоджено як основу)
 - `configs/default.yaml` — ρ ∈ {1, 5, 10, 20, 30 %}, 20 запусків, датасети ca-GrQc, email-Enron, cit-HepPh
 - `data/raw/` — завантажені датасети (у git не комітяться)
 
@@ -40,6 +44,20 @@
 - Бюджет ρ — за ребрами: |E_S| ≈ ρ·m для всіх методів. RE бере рівно round(ρ·m) ребер;
   RN/RW/MHRW/FF додають вузли в порядку відвідування, доки індукований підграф не має
   ≥ ρ·m ребер (інкрементний підрахунок замість бінарного пошуку).
+- PPS: страти — **лише спільноти Лувена** (n_deg_bins=1), а не «спільнота × степінь».
+  Причина (перевірено на ca-GrQc, 2026-12-03): квоти за степенем у G розпорошують вибірку,
+  і в індукованому підграфі степені падають — D≈0.31 проти ≈0.13 у MHRW. Степінь
+  перенесено в ціль корекції J; варіант зі стратами за степенем — `pps_degstrata` (абляція E3).
+- PPS етап 2: локальне зростання (p_local=1) з турнірним вибором із фронту (tournament=3:
+  з 3 кандидатів — вузол із найбільшою кількістю сусідів у S). Значення 3 підібрано на
+  seed 42–43 при ρ=10 % — чутливість обов'язково показати в E4.
+- PPS етап 3: ходи додати/вилучити/обміняти; J = KS(degree) + KS(clustering) + TV(частки
+  страт), рівні ваги; степені й трикутники підтримуються інкрементно.
+
+## Наступні кроки
+- E2/E3: `run_baselines --methods pps pps_nocorr ... --out results/tables/pps.csv`, потім `analyze`
+- E4: чутливість (tournament, min_comm_size, n_iter, ваги λ)
+- PPS етап 4 (оцінювачі Горвіца–Томпсона) → E5; етап 5 (CSR + різницеве кодування) → E7
 
 ## Виконано (тиждень 3)
 Базові семплери, метрики та `run_baselines.py` → `results/tables/baselines.csv`

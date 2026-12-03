@@ -35,7 +35,7 @@ def test_reproducible(graph, method):
     assert set(a.edges()) != set(c.edges())
 
 
-@pytest.mark.parametrize("method", ["random_node", "random_walk", "mhrw", "forest_fire"])
+@pytest.mark.parametrize("method", [m for m in METHODS if m != "random_edge"])
 def test_node_based_are_induced(graph, method):
     S = get_sampler(method)(graph, 0.2, 9)
     assert S.number_of_edges() == graph.subgraph(S.nodes()).number_of_edges()

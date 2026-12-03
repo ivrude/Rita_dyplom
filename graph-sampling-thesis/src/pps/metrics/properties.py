@@ -6,6 +6,7 @@ from typing import Any
 
 import networkx as nx
 import numpy as np
+import scipy.sparse as sp
 from scipy.sparse import csgraph
 
 from pps._csr import to_csr
@@ -26,19 +27,26 @@ def degree_sequence(G: nx.Graph) -> np.ndarray:
     return np.fromiter((d for _, d in G.degree()), dtype=np.int64, count=G.number_of_nodes())
 
 
+def clustering_from_adjacency(a: sp.sparray) -> np.ndarray:
+    """Локальна кластеризація за симетричною 0/1-матрицею суміжності (A²∘A)."""
+    n = a.shape[0]
+    if n == 0:
+        return np.zeros(0)
+    tri = np.asarray((a @ a).multiply(a).sum(axis=1)).ravel() / 2.0
+    deg = np.asarray(a.sum(axis=1)).ravel().astype(np.float64)
+    denom = deg * (deg - 1.0)
+    out = np.zeros(n)
+    mask = denom > 0
+    out[mask] = 2.0 * tri[mask] / denom[mask]
+    return out
+
+
 def local_clustering(G: nx.Graph) -> np.ndarray:
     """Локальні коефіцієнти кластеризації (через розріджене A²∘A — швидше за nx.clustering)."""
     csr = to_csr(G)
     if csr.n == 0:
         return np.zeros(0)
-    a = csr.matrix()
-    tri = np.asarray((a @ a).multiply(a).sum(axis=1)).ravel() / 2.0
-    deg = csr.degrees.astype(np.float64)
-    denom = deg * (deg - 1.0)
-    out = np.zeros(csr.n)
-    mask = denom > 0
-    out[mask] = 2.0 * tri[mask] / denom[mask]
-    return out
+    return clustering_from_adjacency(csr.matrix())
 
 
 def effective_diameter(

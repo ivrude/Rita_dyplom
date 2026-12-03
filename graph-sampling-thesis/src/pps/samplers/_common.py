@@ -59,6 +59,38 @@ class InducedGrower:
         return G.subgraph(nodes).copy()
 
 
+class IndexedSet:
+    """Множина цілих з O(1) додаванням, вилученням і випадковим вибором."""
+
+    def __init__(self) -> None:
+        self.items: list[int] = []
+        self.pos: dict[int, int] = {}
+
+    def __len__(self) -> int:
+        return len(self.items)
+
+    def __contains__(self, x: int) -> bool:
+        return x in self.pos
+
+    def add(self, x: int) -> None:
+        if x not in self.pos:
+            self.pos[x] = len(self.items)
+            self.items.append(x)
+
+    def discard(self, x: int) -> None:
+        i = self.pos.pop(x, None)
+        if i is None:
+            return
+        last = self.items.pop()
+        if i < len(self.items):
+            self.items[i] = last
+            self.pos[last] = i
+
+    def choice(self, u: float) -> int:
+        """Елемент за рівномірним u ∈ [0, 1)."""
+        return self.items[int(u * len(self.items))]
+
+
 class UniformStream:
     """Пакетна генерація U(0,1) — швидше, ніж rng.random() на кожному кроці обходу."""
 
