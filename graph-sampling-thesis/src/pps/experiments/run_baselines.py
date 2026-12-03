@@ -19,7 +19,7 @@ import yaml
 
 from pps.data import load_edgelist
 from pps.metrics import PROPERTIES, Profile, compare_profiles, profile
-from pps.samplers import SAMPLERS, get_sampler
+from pps.samplers import SAMPLERS, Sampler, get_sampler
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIG = ROOT / "configs" / "default.yaml"
@@ -60,26 +60,30 @@ def _init_worker(G: nx.Graph, pg: Profile, ctx: dict[str, Any]) -> None:
     _G, _PG, _CTX = G, pg, ctx
 
 
-def evaluate(method: str, rho: float, run: int) -> dict[str, Any]:
-    """Один запуск: семплінг, профіль вибірки, порівняння з профілем G."""
+def measure(sampler: Sampler, rho: float, seed: int) -> tuple[dict[str, Any], nx.Graph]:
+    """Семплінг і порівняння з профілем G (стан воркера); повертає метрики та вибірку."""
     assert _G is not None and _PG is not None
-    seed = run_seed(_CTX["seed"], run)
     t0 = time.perf_counter()
-    S = get_sampler(method)(_G, rho, seed)
+    S = sampler(_G, rho, seed)
     elapsed = time.perf_counter() - t0
     ps = profile(S, _CTX["properties"], seed=seed)
     d = compare_profiles(_PG, ps, weights=_CTX["weights"], properties=_CTX["properties"])
     return {
-        "dataset": _CTX["dataset"],
-        "method": method,
-        "rho": rho,
-        "run": run,
-        "seed": seed,
         **d,
         "n_nodes": S.number_of_nodes(),
         "n_edges": S.number_of_edges(),
         "edge_ratio": S.number_of_edges() / max(1, _G.number_of_edges()),
         "time_s": elapsed,
+    }, S
+
+
+def evaluate(method: str, rho: float, run: int) -> dict[str, Any]:
+    """Один запуск: семплінг, профіль вибірки, порівняння з профілем G."""
+    seed = run_seed(_CTX["seed"], run)
+    metrics, _ = measure(get_sampler(method), rho, seed)
+    return {
+        "dataset": _CTX["dataset"], "method": method, "rho": rho, "run": run, "seed": seed,
+        **metrics,
     }
 
 
