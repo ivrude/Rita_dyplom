@@ -12,9 +12,11 @@
 
 ## Структура
 - `src/pps/data.py` — завантаження графів SNAP (`load_edgelist`)
-- `src/pps/metrics/` — `profile`, відстані, `compare_profiles` (готово, є тести)
-- `src/pps/samplers/` — базові методи та PPS (**порожньо, наступне завдання**)
-- `src/pps/experiments/` — запуск експериментів E1–E8
+- `src/pps/metrics/` — `profile`, відстані, `compare_profiles` (готово, є тести).
+  d_k: degree/clustering/kcore — KS; eff_diameter — |a−b|/max; communities — 1−NMI (Лувен)
+  на спільних вузлах; pagerank — (1−Спірмен)/2 на спільних вузлах. D — середнє з вагами λ.
+- `src/pps/samplers/` — базові RN, RE, RW, MHRW, FF (готово, є тести); реєстр `SAMPLERS`. PPS — далі
+- `src/pps/experiments/` — запуск експериментів E1–E8; `run_baselines.py` (готово)
 - `configs/default.yaml` — ρ ∈ {1, 5, 10, 20, 30 %}, 20 запусків, датасети ca-GrQc, email-Enron, cit-HepPh
 - `data/raw/` — завантажені датасети (у git не комітяться)
 
@@ -22,6 +24,7 @@
 - Тести: `pytest -q`
 - Встановлення пакета: `pip install -e .`
 - Датасети: `python scripts/download_data.py`
+- Базові методи: `python -m pps.experiments.run_baselines --jobs 4`
 
 ## Правила
 - Семплери зберігають **оригінальні ID вузлів** (інакше порівняння PageRank і спільнот за спільними вузлами не працює). Не перенумеровувати вузли у вибірці.
@@ -33,8 +36,11 @@
 - Нові залежності додавати в `requirements.txt` і повідомляти про це.
 - Не комітити дані та великі файли результатів.
 
-## Поточне завдання (тиждень 3)
-Реалізувати в `src/pps/samplers/` базові методи: random_node (RN), random_edge (RE), random_walk (RW), MHRW, forest_fire. Далі — скрипт `src/pps/experiments/run_baselines.py`: для кожного датасету, методу і ρ — 20 запусків, обчислення `compare_profiles`, збереження в `results/tables/baselines.csv` (колонки: dataset, method, rho, run, seed, d_degree, …, D).
+## Ухвалені рішення
+- Бюджет ρ — за ребрами: |E_S| ≈ ρ·m для всіх методів. RE бере рівно round(ρ·m) ребер;
+  RN/RW/MHRW/FF додають вузли в порядку відвідування, доки індукований підграф не має
+  ≥ ρ·m ребер (інкрементний підрахунок замість бінарного пошуку).
 
-### Відкрите питання (уточнити в користувача перед початком)
-Як трактувати бюджет ρ, щоб методи були порівнянними: пропонується єдиний бюджет за ребрами |E_S| ≈ ρ·m, а вузлові/обхідні методи підбирають кількість вузлів (наприклад, бінарним пошуком) під цей бюджет.
+## Виконано (тиждень 3)
+Базові семплери, метрики та `run_baselines.py` → `results/tables/baselines.csv`
+(колонки: dataset, method, rho, run, seed, d_*, D, n_nodes, n_edges, edge_ratio, time_s).

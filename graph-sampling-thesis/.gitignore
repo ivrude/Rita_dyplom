@@ -12,3 +12,5 @@ data/processed/*
 results/figures/*
 !results/figures/.gitkeep
 .DS_Store
+results/tables/*
+!results/tables/.gitkeep
