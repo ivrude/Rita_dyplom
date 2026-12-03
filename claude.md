@@ -58,7 +58,8 @@
 
 ## Наступні кроки
 - E2/E3: `run_baselines --methods pps pps_nocorr ... --out results/tables/pps.csv`, потім `analyze`
-- E4: `run_sensitivity.py` → `results/tables/sensitivity.csv` (seed від 1000); `--report` — таблиці
+- E4 виконано (розд. 10 practical_part.md): k=2–3 оптимальні, страти суттєві, TV(страт) у J зайвий,
+  kcore у J покращує D, але в 12–52 рази повільніше → потрібна інкрементна k-ядерність
 - PPS етап 4 (оцінювачі Горвіца–Томпсона) → E5; етап 5 (CSR + різницеве кодування) → E7
 
 ## Виконано (тиждень 3)
