@@ -6,6 +6,7 @@ Seed запусків — від 1000 (не перетинаються з seed 4
 
     python -m pps.experiments.run_sensitivity --jobs 4
     python -m pps.experiments.run_sensitivity --report      # лише таблиці з наявного CSV
+    python -m pps.experiments.run_sensitivity --resume      # дорахувати відсутні запуски
 """
 from __future__ import annotations
 
@@ -106,6 +107,15 @@ def report(df: pd.DataFrame) -> pd.DataFrame:
     return t
 
 
+def completed(path: Path) -> set[tuple[str, int, float, int]]:
+    """Ключі (dataset, config, rho, run) уже записаних запусків; порожньо, якщо файлу немає."""
+    if not path.exists() or path.stat().st_size == 0:
+        return set()
+    df = pd.read_csv(path)
+    return {(str(d), int(c), float(r), int(k))
+            for d, c, r, k in zip(df.dataset, df.config, df.rho, df.run)}
+
+
 def main(argv: Sequence[str] | None = None) -> Path:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--config", type=Path, default=rb.DEFAULT_CONFIG)
@@ -115,6 +125,8 @@ def main(argv: Sequence[str] | None = None) -> Path:
     ap.add_argument("--runs", type=int, default=10)
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--report", action="store_true", help="лише вивести таблиці з --out")
+    ap.add_argument("--resume", action="store_true",
+                    help="не перезаписувати --out, а дописати лише відсутні запуски")
     args = ap.parse_args(argv)
 
     if not args.report:
@@ -123,12 +135,18 @@ def main(argv: Sequence[str] | None = None) -> Path:
         properties = list(cfg.get("properties") or PROPERTIES)
         base_seed = int(cfg.get("seed", 0))     # профіль G — як в E1–E3
         n_cfg = len(unique_configs())
-        tasks = [(c, r, k) for c in range(n_cfg) for r in args.rhos for k in range(args.runs)]
+        all_tasks = [(c, r, k) for c in range(n_cfg) for r in args.rhos for k in range(args.runs)]
+        done = completed(args.out) if args.resume else set()
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        with args.out.open("w", newline="", encoding="utf-8") as fh:
+        with args.out.open("a" if done else "w", newline="", encoding="utf-8") as fh:
             writer = csv.DictWriter(fh, fieldnames=columns(properties))
-            writer.writeheader()
+            if not done:
+                writer.writeheader()
             for ds in datasets:
+                tasks = [t for t in all_tasks if (ds, *t) not in done]
+                if not tasks:
+                    print(f"[{ds}] усі запуски вже є", flush=True)
+                    continue
                 t0 = time.perf_counter()
                 G = load_edgelist(rb.dataset_path(ds))
                 pg = profile(G, properties, seed=base_seed)

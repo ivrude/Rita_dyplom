@@ -21,6 +21,8 @@
 - `src/pps/experiments/` — `run_baselines.py` (будь-які методи з `SAMPLERS`),
   `analyze.py` (зведення + тест Вілкоксона з поправкою Холма проти найкращого базового)
 - `docs/experiments.md` — план E1–E8 (запропоновано Claude, погоджено як основу)
+- `docs/practical_part.md` — **текст для практичної частини диплома**: після кожного
+  експерименту доповнювати його результатами (таблиці з числами, висновки, обмеження)
 - `configs/default.yaml` — ρ ∈ {1, 5, 10, 20, 30 %}, 20 запусків, датасети ca-GrQc, email-Enron, cit-HepPh
 - `data/raw/` — завантажені датасети (у git не комітяться)
 
@@ -56,7 +58,7 @@
 
 ## Наступні кроки
 - E2/E3: `run_baselines --methods pps pps_nocorr ... --out results/tables/pps.csv`, потім `analyze`
-- E4: чутливість (tournament, min_comm_size, n_iter, ваги λ)
+- E4: `run_sensitivity.py` → `results/tables/sensitivity.csv` (seed від 1000); `--report` — таблиці
 - PPS етап 4 (оцінювачі Горвіца–Томпсона) → E5; етап 5 (CSR + різницеве кодування) → E7
 
 ## Виконано (тиждень 3)

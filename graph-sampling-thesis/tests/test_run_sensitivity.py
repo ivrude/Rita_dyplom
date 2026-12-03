@@ -45,3 +45,30 @@ def test_run_sensitivity_small(tmp_path, monkeypatch):
     t = rs.report(df)
     assert list(t.index) == [(p, v) for p, v, _ in rs.GRID]
     assert t["середнє"].between(0, 1).all()
+
+
+def test_resume_appends_only_missing(tmp_path, monkeypatch):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    nx.write_edgelist(nx.powerlaw_cluster_graph(150, 3, 0.3, seed=0), raw / "toy.txt",
+                      data=False)
+    monkeypatch.setattr(rb, "RAW", raw)
+    monkeypatch.setattr(rs, "GRID", [("n_iter", "0", {"n_iter": 0}),
+                                     ("n_iter", "600*", {})])
+    cfg = tmp_path / "cfg.yaml"
+    cfg.write_text(yaml.safe_dump({"seed": 42, "datasets": ["toy"],
+                                   "properties": list(PROPERTIES), "weights": {}}),
+                   encoding="utf-8")
+    out = tmp_path / "s.csv"
+    args = ["--config", str(cfg), "--out", str(out), "--rhos", "0.1", "--runs", "2"]
+    rs.main(args)
+    full = pd.read_csv(out)
+    # Імітуємо перерваний запуск: лишаємо 3 з 4 рядків
+    full.iloc[:3].to_csv(out, index=False)
+    assert len(rs.completed(out)) == 3
+    rs.main([*args, "--resume"])
+    df = pd.read_csv(out)
+    assert len(df) == 4
+    assert not df.duplicated(["dataset", "config", "rho", "run"]).any()
+    pd.testing.assert_series_equal(df.D, full.D)   # той самий seed → той самий результат
+    assert rs.completed(tmp_path / "none.csv") == set()
