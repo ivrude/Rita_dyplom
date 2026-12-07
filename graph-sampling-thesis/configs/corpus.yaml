@@ -1,0 +1,19 @@
+# Корпус графів для E9–E11 (виявлення закономірностей). Усі — SNAP, неорієнтовані,
+# найбільша компонента. large: true — пропускаються за замовчуванням (пам'ять/час),
+# вмикаються прапорцем --large. dates — файл часових міток вузлів (ущільнення за зрізами).
+source: https://snap.stanford.edu/data/
+graphs:
+  - {name: ca-GrQc,        domain: collaboration, file: ca-GrQc.txt.gz}
+  - {name: ca-HepTh,       domain: collaboration, file: ca-HepTh.txt.gz}
+  - {name: ca-CondMat,     domain: collaboration, file: ca-CondMat.txt.gz}
+  - {name: email-Enron,    domain: communication, file: email-Enron.txt.gz}
+  - {name: email-Eu-core,  domain: communication, file: email-Eu-core.txt.gz}
+  - {name: cit-HepPh,      domain: citation, file: cit-HepPh.txt.gz, dates: cit-HepPh-dates.txt.gz}
+  - {name: cit-HepTh,      domain: citation, file: cit-HepTh.txt.gz, dates: cit-HepTh-dates.txt.gz}
+  - {name: facebook,       domain: social, file: facebook_combined.txt.gz}
+  - {name: soc-Epinions1,  domain: social, file: soc-Epinions1.txt.gz}
+  - {name: loc-Brightkite, domain: social, file: loc-Brightkite_edges.txt.gz}
+  - {name: p2p-Gnutella31, domain: technological, file: p2p-Gnutella31.txt.gz}
+  - {name: oregon1,        domain: technological, file: oregon1_010331.txt.gz}
+  - {name: web-NotreDame,  domain: web, file: web-NotreDame.txt.gz, large: true}
+  - {name: roadNet-PA,     domain: road, file: roadNet-PA.txt.gz, large: true}

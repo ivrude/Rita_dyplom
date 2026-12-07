@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pps"
 version = "0.1.0"
-description = "Property-Preserving Sampling: семплінг і стиснення великих графів зі збереженням структурних властивостей"
+description = "Моделювання структурних властивостей великих графів: виявлення закономірностей, подання (PPS), оцінювання"
 requires-python = ">=3.10"
 
 [tool.setuptools.packages.find]
