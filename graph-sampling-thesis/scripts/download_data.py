@@ -18,15 +18,16 @@ RAW = ROOT / "data" / "raw"
 CORPUS = ROOT / "configs" / "corpus.yaml"
 
 
-def corpus_files(large: bool) -> list[str]:
+def corpus_files(large: bool) -> list[tuple[str, str]]:
+    """(файл, URL) для графів корпусу; url у записі перекриває BASE + файл."""
     cfg = yaml.safe_load(CORPUS.read_text(encoding="utf-8"))
     out = []
     for g in cfg["graphs"]:
         if g.get("large") and not large:
             continue
-        out.append(g["file"])
+        out.append((g["file"], g.get("url") or BASE + g["file"]))
         if g.get("dates"):
-            out.append(g["dates"])
+            out.append((g["dates"], BASE + g["dates"]))
     return out
 
 
@@ -35,19 +36,19 @@ def main() -> None:
     ap.add_argument("--corpus", action="store_true", help="також корпус configs/corpus.yaml")
     ap.add_argument("--large", action="store_true", help="разом із великими графами корпусу")
     args = ap.parse_args()
-    files = list(FILES)
+    files = [(f, BASE + f) for f in FILES]
     if args.corpus:
-        files += [f for f in corpus_files(args.large) if f not in files]
+        files += [x for x in corpus_files(args.large) if x[0] not in FILES]
     RAW.mkdir(parents=True, exist_ok=True)
     failed = []
-    for name in files:
+    for name, url in files:
         dst = RAW / name
         if dst.exists():
             print(f"skip {name}")
             continue
         print(f"download {name}")
         try:
-            urllib.request.urlretrieve(BASE + name, dst)
+            urllib.request.urlretrieve(url, dst)
         except urllib.error.URLError as exc:
             print(f"  помилка: {exc}")
             dst.unlink(missing_ok=True)

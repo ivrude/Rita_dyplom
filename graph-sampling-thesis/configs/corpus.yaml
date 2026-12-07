@@ -17,3 +17,8 @@ graphs:
   - {name: oregon1,        domain: technological, file: oregon1_010331.txt.gz}
   - {name: web-NotreDame,  domain: web, file: web-NotreDame.txt.gz, large: true}
   - {name: roadNet-PA,     domain: road, file: roadNet-PA.txt.gz, large: true}
+  # Лише для E8 (масштабованість): більші графи, у корпус E9–E11 не входять (large)
+  - {name: com-DBLP,       domain: collaboration, file: com-dblp.ungraph.txt.gz, large: true,
+     url: https://snap.stanford.edu/data/bigdata/communities/com-dblp.ungraph.txt.gz}
+  - {name: com-Youtube,    domain: social, file: com-youtube.ungraph.txt.gz, large: true,
+     url: https://snap.stanford.edu/data/bigdata/communities/com-youtube.ungraph.txt.gz}

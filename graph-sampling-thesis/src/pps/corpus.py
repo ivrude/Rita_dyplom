@@ -21,6 +21,7 @@ class CorpusEntry:
     file: str
     dates: str | None = None
     large: bool = False
+    url: str | None = None      # якщо файл не в корені SNAP data/
 
     def files(self) -> list[str]:
         return [self.file] + ([self.dates] if self.dates else [])

@@ -12,3 +12,4 @@ tqdm>=4.66
 pyyaml>=6.0
 python-louvain>=0.16
 numba>=0.59
+psutil>=5.9
