@@ -152,21 +152,22 @@ def plot(df: pd.DataFrame, path: Path) -> None:
     plt.close(fig)
 
 
-def report(path: Path, fig: Path) -> dict[str, pd.DataFrame]:
+def report(path: Path, fig: Path, verbose: bool = False) -> dict[str, pd.DataFrame]:
+    """Зведення → scalability_time.csv, scalability_memory.csv, scalability_complexity.csv."""
     df = pd.read_csv(path)
     t = df.pivot_table(index="stage", columns="dataset", values="time_s", aggfunc="median")
     t = t[df.drop_duplicates("dataset").sort_values("m")["dataset"]]
-    print("\nE8: медіанний час етапів, с")
-    print(t.round(2).to_string())
-    peak = df.groupby("dataset")["peak_mb"].max().reindex(t.columns)
-    print("\nПіковий робочий набір процесу, МБ")
-    print(peak.round(0).to_string())
+    mem = df.groupby("dataset").agg(n=("n", "first"), m=("m", "first"),
+                                    peak_mb=("peak_mb", "max")).reindex(t.columns)
     comp = complexity(df)
+    t.to_csv(path.with_name("scalability_time.csv"))
+    mem.to_csv(path.with_name("scalability_memory.csv"))
     comp.to_csv(path.with_name("scalability_complexity.csv"), index=False)
-    print("\nЕмпірична складність: час ~ m^b")
-    print(comp.round(2).to_string(index=False))
     plot(df, fig)
-    return {"time": t, "peak": peak.to_frame(), "complexity": comp}
+    if verbose:
+        print(t.round(2).to_string(), mem.round(0).to_string(),
+              comp.round(2).to_string(index=False), sep="\n\n")
+    return {"time": t, "peak": mem, "complexity": comp}
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -187,7 +188,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 def main(argv: Sequence[str] | None = None) -> dict[str, pd.DataFrame]:
     args = parse_args(argv)
     if args.report:
-        return report(args.out, args.fig)
+        return report(args.out, args.fig, verbose=True)
     done: set[str] = set()
     if args.resume and args.out.exists():
         done = set(pd.read_csv(args.out)["dataset"])

@@ -57,21 +57,30 @@ def run_one(
     return frame, pd.DataFrame(null_rows, columns=NULL_COLUMNS), time.perf_counter() - t0
 
 
-def report(out: Path, nulls_out: Path) -> None:
+KEY_PARAMS = ("gamma", "p_gof", "sigma", "alpha", "C_avg", "r", "Q", "k_max", "a")
+
+
+def report(out: Path, nulls_out: Path, verbose: bool = False) -> dict[str, pd.DataFrame]:
+    """Зведення для звіту → patterns_verdicts.csv, patterns_key.csv, patterns_graphs.csv,
+    nulls_z.csv поруч з out; verbose — також надрукувати."""
+    tables: dict[str, pd.DataFrame] = {}
     if out.exists():
         frame = pd.read_csv(out)
-        print("\nE9: висновки «граф × закономірність»")
-        print(verdict_table(frame).to_string())
-        key = frame[frame["param"].isin(["gamma", "sigma", "alpha", "r", "Q", "k_max", "a"])]
-        key = key[key["pattern"] != "scale_free"]
-        print("\nE9: ключові параметри")
-        print(key.pivot_table(index="dataset", columns="param", values="value")
-              .round(3).to_string())
+        tables["patterns_verdicts"] = verdict_table(frame)
+        key = frame[frame["param"].isin(KEY_PARAMS) & (frame["pattern"] != "scale_free")]
+        key = key.drop_duplicates(["dataset", "param"])
+        tables["patterns_key"] = key.pivot_table(index="dataset", columns="param",
+                                                 values="value")
+        tables["patterns_graphs"] = frame.groupby("dataset")[["domain", "n", "m"]].first()
     if nulls_out.exists():
         z = pd.read_csv(nulls_out)
-        print("\nE10: z-оцінки відносно нульових моделей")
-        print(z.pivot_table(index="dataset", columns=["model", "stat"], values="z")
-              .round(1).to_string())
+        tables["nulls_z"] = z.pivot_table(index="dataset", columns=["model", "stat"],
+                                          values="z")
+    for name, df in tables.items():
+        df.to_csv(out.with_name(f"{name}.csv"))
+        if verbose:
+            print(f"\n{name}\n{df.round(3).to_string()}")
+    return tables
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -106,7 +115,7 @@ def _append(df: pd.DataFrame, path: Path) -> None:
 def main(argv: Sequence[str] | None = None) -> tuple[Path, Path]:
     args = parse_args(argv)
     if args.report:
-        report(args.out, args.nulls_out)
+        report(args.out, args.nulls_out, verbose=True)
         return args.out, args.nulls_out
     entries = load_corpus(args.corpus, args.datasets, args.large)
     args.out.parent.mkdir(parents=True, exist_ok=True)

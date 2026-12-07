@@ -377,7 +377,8 @@ def main(argv: Sequence[str] | None = None) -> dict[str, pd.DataFrame]:
     real = pd.read_csv(args.real) if args.real.exists() else None
     tables = analyze(synth, real, args.seed, args.out_dir, args.fig_dir, args.cv_repeats,
                      args.trees)
-    report(tables)
+    if args.report:
+        report(tables)
     return tables
 
 

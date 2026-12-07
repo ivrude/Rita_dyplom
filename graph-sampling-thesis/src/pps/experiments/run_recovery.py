@@ -88,15 +88,11 @@ def report(path: Path) -> pd.DataFrame:
     df = pd.read_csv(path)
     summ = summarize(df)
     summ.to_csv(path.with_name("recovery_summary.csv"), index=False)
-    rho = 0.1 if np.isclose(summ["rho"], 0.1).any() else summ["rho"].min()
-    part = summ[np.isclose(summ["rho"], rho)]
-    for ds, p in part.groupby("dataset"):
-        print(f"\nE13 [{ds}], ρ = {rho:.0%}: RMSE відхилення параметра")
-        print(p.pivot_table(index=["param", "estimator"], columns="method", values="rmse")
-              .reindex(ESTIMATORS, level=1).round(3).to_string())
-    print("\nE13: середній RMSE за датасетами, методами і ρ")
-    print(summ.pivot_table(index="param", columns="estimator", values="rmse")
-          [list(ESTIMATORS)].round(3).to_string())
+    summ.pivot_table(index="param", columns="estimator", values="rmse")[
+        list(ESTIMATORS)].to_csv(path.with_name("recovery_overall.csv"))
+    summ[np.isclose(summ["rho"], 0.1)].pivot_table(
+        index=["dataset", "param", "estimator"], columns="method", values="rmse",
+    ).to_csv(path.with_name("recovery_rho10.csv"))
     return summ
 
 

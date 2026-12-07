@@ -106,27 +106,31 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return ap.parse_args(argv)
 
 
-def report(path: Path) -> pd.DataFrame:
+def report(path: Path, verbose: bool = False) -> pd.DataFrame:
+    """Зведення → compression_bits.csv, compression_access.csv, compression_samples.csv."""
     df = pd.read_csv(path)
     g = df[df["method"] == "G"]
-    print("\nE7: повний граф — біти на ребро (час доступу, мкс)")
-    print(g.pivot_table(index="format", columns="dataset", values="bits_per_edge")
-          .round(1).to_string())
-    print(g.pivot_table(index="format", columns="dataset", values="access_us")
-          .dropna(how="all").round(2).to_string())
+    tables = {
+        "compression_bits": g.pivot_table(index="format", columns="dataset",
+                                          values="bits_per_edge"),
+        "compression_access": g.pivot_table(index="format", columns="dataset",
+                                            values="access_us").dropna(how="all"),
+    }
     s = df[(df["method"] != "G") & (df["format"] == "delta_bfs")]
     if len(s):
-        print("\nE7: подання S (delta_bfs) — біти на ребро S і загальний коефіцієнт стиснення")
-        print(s.groupby(["dataset", "method", "rho"])[["bits_per_edge", "aux_bytes",
-                                                       "total_ratio"]]
-              .mean().round(2).to_string())
+        tables["compression_samples"] = s.groupby(["dataset", "method", "rho"])[
+            ["n", "m", "bytes", "bits_per_edge", "aux_bytes", "total_ratio"]].mean()
+    for name, t in tables.items():
+        t.to_csv(path.with_name(f"{name}.csv"))
+        if verbose:
+            print(f"\n{name}\n{t.round(2).to_string()}")
     return df
 
 
 def main(argv: Sequence[str] | None = None) -> pd.DataFrame:
     args = parse_args(argv)
     if args.report:
-        return report(args.out)
+        return report(args.out, verbose=True)
     cfg = yaml.safe_load(args.config.read_text(encoding="utf-8"))
     datasets = args.datasets or cfg["datasets"]
     base_seed = int(cfg.get("seed", 0))

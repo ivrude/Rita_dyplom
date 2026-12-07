@@ -175,6 +175,7 @@ def h3_table(df: pd.DataFrame, a: str = "pps", b: str = "pps_patterns") -> pd.Da
 
 
 def report(path: Path, out_dir: Path, fig_dir: Path) -> dict[str, pd.DataFrame]:
+    """Зведення → stability_curves/classes/matrix/summary/h3.csv і графіки e12_*.png."""
     df = pd.read_csv(path)
     cur = curves(df)
     cls = stability_classes(cur)
@@ -183,20 +184,17 @@ def report(path: Path, out_dir: Path, fig_dir: Path) -> dict[str, pd.DataFrame]:
     for ds in cur["dataset"].unique():
         plot_dataset(cur, ds, fig_dir / f"e12_{ds}.png")
     short = {"stable": "S", "predictable": "P", "unstable": "U"}
-    for ds, part in cls.groupby("dataset"):
-        print(f"\nE12 [{ds}]: класи стійкості (S — stable, P — predictable, U — unstable)")
-        print(part.assign(c=part["class"].map(short))
-              .pivot(index="param", columns="method", values="c").to_string())
+    matrix = (cls.assign(c=cls["class"].map(short))
+              .pivot_table(index=["dataset", "param"], columns="method", values="c",
+                           aggfunc="first"))
+    matrix.to_csv(out_dir / "stability_matrix.csv")
     summary = (cls.groupby(["param", "class"]).size().unstack(fill_value=0)
                .reindex(columns=["stable", "predictable", "unstable"], fill_value=0))
-    print("\nE12: кількість (датасет × метод) за класами")
-    print(summary.to_string())
+    summary.to_csv(out_dir / "stability_summary.csv")
     out = {"curves": cur, "classes": cls, "summary": summary}
     if {"pps", "pps_patterns"} <= set(df["method"]):
         h3 = h3_table(df)
         h3.to_csv(out_dir / "stability_h3.csv", index=False)
-        print("\nH3: медіана |відхилення|, pps проти pps_patterns (парний Вілкоксон)")
-        print(h3.round(4).to_string(index=False))
         out["h3"] = h3
     return out
 
