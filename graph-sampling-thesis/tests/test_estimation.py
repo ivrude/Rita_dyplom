@@ -187,3 +187,30 @@ def test_run_estimators_small(tmp_path, monkeypatch):
     assert len(df2) == len(df)
     pd.testing.assert_frame_equal(df2.drop(columns="ks_degree"), df.drop(columns="ks_degree"))
     assert re_.complete_datasets(tmp_path / "none.csv", 1) == set()
+
+
+def test_pattern_estimates_exact_on_full_graph():
+    import networkx as nx
+
+    from pps.estimation import PATTERN_TARGETS, local_triangles, pattern_estimates
+    from pps.patterns.assort import degree_correlations
+    from pps.patterns.clustering_degree import hierarchy_exponent
+    from pps.patterns.powerlaw_fit import fit_power_law
+
+    g = nx.powerlaw_cluster_graph(600, 3, 0.4, seed=1)
+    a = nx.to_scipy_sparse_array(g, nodelist=list(g), format="csr", weight=None)
+    deg = np.asarray(a.sum(axis=1)).ravel()
+    tri = local_triangles(a)
+    idx = np.arange(len(deg))
+    est = pattern_estimates(a, idx, np.ones(len(idx)), deg, tri)
+    assert set(est) == set(PATTERN_TARGETS)
+    assert est["gamma"] == pytest.approx(fit_power_law(deg).gamma)
+    assert est["C_avg"] == pytest.approx(nx.average_clustering(g))
+    assert est["alpha"] == pytest.approx(hierarchy_exponent(g)["alpha"])
+    dc = degree_correlations(g)
+    assert est["r"] == pytest.approx(dc["r"])
+    assert est["mu"] == pytest.approx(dc["mu"])
+    # Ваги, кратні константі, не змінюють оцінок
+    est2 = pattern_estimates(a, idx, 3.0 * np.ones(len(idx)), deg, tri)
+    assert est2 == pytest.approx(est)
+    assert all(np.isnan(v) for v in pattern_estimates(a, idx[:2], np.ones(2), deg, tri).values())

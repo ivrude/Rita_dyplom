@@ -12,7 +12,7 @@ graphs:
   - {name: cit-HepTh,      domain: citation, file: cit-HepTh.txt.gz, dates: cit-HepTh-dates.txt.gz}
   - {name: facebook,       domain: social, file: facebook_combined.txt.gz}
   - {name: soc-Epinions1,  domain: social, file: soc-Epinions1.txt.gz}
-  - {name: loc-Brightkite, domain: social, file: loc-Brightkite_edges.txt.gz}
+  - {name: loc-Brightkite, domain: social, file: loc-brightkite_edges.txt.gz}
   - {name: p2p-Gnutella31, domain: technological, file: p2p-Gnutella31.txt.gz}
   - {name: oregon1,        domain: technological, file: oregon1_010331.txt.gz}
   - {name: web-NotreDame,  domain: web, file: web-NotreDame.txt.gz, large: true}

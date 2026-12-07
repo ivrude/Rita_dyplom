@@ -192,3 +192,74 @@ def true_values(a: sp.csr_array) -> dict[str, float]:
         "avg_clustering": float(local_clustering(deg, tri).mean()) if n else 0.0,
         "ks_degree": 0.0,
     }
+
+
+# --- E13: оцінки параметрів закономірностей за поданням ---
+
+PATTERN_TARGETS: tuple[str, ...] = ("gamma", "alpha", "C_avg", "r", "mu")
+
+
+def _weighted_slope(k: np.ndarray, y: np.ndarray, wk: np.ndarray) -> float:
+    """Нахил log y від log k (зважений МНК), лише точки з y > 0."""
+    from pps.patterns.clustering_degree import weighted_loglog_fit
+
+    ok = (y > 0) & (wk > 0)
+    return float(weighted_loglog_fit(k[ok].astype(float), y[ok], wk[ok])["slope"])
+
+
+def _by_degree(d: np.ndarray, val: np.ndarray, w: np.ndarray) -> tuple[np.ndarray, ...]:
+    """Зважене середнє val за кожним значенням степеня: (k, середнє, сума ваг)."""
+    ks, inv = np.unique(d, return_inverse=True)
+    sw = np.bincount(inv, weights=w, minlength=len(ks))
+    sv = np.bincount(inv, weights=w * val, minlength=len(ks))
+    return ks, np.divide(sv, sw, out=np.zeros(len(ks)), where=sw > 0), sw
+
+
+def pattern_estimates(
+    a: sp.csr_array, idx: np.ndarray, w: np.ndarray, degree: np.ndarray, tri: np.ndarray
+) -> dict[str, float]:
+    """Оцінки параметрів закономірностей G за вузлами idx з вагами w = 1/π_i.
+
+    Вузол вибірки несе d_i і t_i з G; ребра — лише індукованого підграфа S.
+    - gamma — зважена ОМП степеневого закону за d_i (k_min за зваженою KS);
+    - C_avg — Σ w_i c_i / Σ w_i; alpha — C(k) ~ k^−α за зваженими C(k);
+    - r — зважений Пірсон степенів G на кінцях ребер S (вага ребра w_i·w_j,
+      наближення π_ij ≈ π_i π_j);
+    - mu — k_nn(k) ~ k^μ, де k_nn вузла оцінено за його сусідами в S (ваги w_j).
+    З idx = усі вузли й w ≡ 1 дає точні значення для G (так рахується «істина»).
+    """
+    from pps.patterns.powerlaw_fit import fit_power_law
+
+    nan = float("nan")
+    idx = np.asarray(idx, dtype=np.int64)
+    out = dict.fromkeys(PATTERN_TARGETS, nan)
+    if len(idx) < 3:
+        return out
+    w = np.asarray(w, dtype=float)
+    d = degree[idx].astype(float)
+    c = local_clustering(d, tri[idx].astype(float))
+    out["gamma"] = fit_power_law(d.astype(np.int64), weights=w).gamma
+    out["C_avg"] = float(w @ c / w.sum())
+    mask = d >= 2
+    ks, ck, sw = _by_degree(d[mask], c[mask], w[mask])
+    out["alpha"] = -_weighted_slope(ks, ck, sw)
+
+    sub = sp.csr_array(a[idx][:, idx])
+    coo = sp.triu(sub, k=1).tocoo()
+    i, j = coo.row, coo.col
+    if len(i) >= 2:
+        om = w[i] * w[j]
+        x, y = d[i], d[j]
+        M = om.sum()
+        A, B = om @ (x * y) / M, om @ ((x + y) / 2) / M
+        C2 = om @ ((x**2 + y**2) / 2) / M
+        den = C2 - B**2
+        out["r"] = float((A - B**2) / den) if den > 0 else nan
+        # k_nn_i ≈ Σ_{j ∈ N_S(i)} w_j d_j / Σ_{j ∈ N_S(i)} w_j
+        num = sub @ (w * d)
+        den_i = sub @ w
+        has = den_i > 0
+        knn = num[has] / den_i[has]
+        ks2, kk, sw2 = _by_degree(d[has], knn, w[has])
+        out["mu"] = _weighted_slope(ks2, kk, sw2)
+    return {k: float(v) for k, v in out.items()}

@@ -11,6 +11,7 @@ import networkx as nx
 
 from pps.samplers.forest_fire import forest_fire
 from pps.samplers.pps import pps
+from pps.samplers.pps.correction import PATTERN_PROPERTIES
 from pps.samplers.random_edge import random_edge
 from pps.samplers.random_node import random_node
 from pps.samplers.random_walk import mhrw, random_walk
@@ -30,6 +31,8 @@ SAMPLERS: dict[str, Sampler] = {
     "pps_prop_nocorr": partial(pps, mode="proportional", correction=False),
     "pps_degstrata": partial(pps, n_deg_bins=6),   # страти «спільнота × степінь» (з плану)
     "pps_t1": partial(pps, tournament=1),          # рівномірний вибір із фронту
+    # H3: J на параметрах закономірностей (r, α) замість TV(страт)
+    "pps_patterns": partial(pps, properties=PATTERN_PROPERTIES),
 }
 
 BASELINES: tuple[str, ...] = (

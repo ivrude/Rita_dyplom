@@ -42,11 +42,11 @@ class Comparison:
     params: dict[str, float] = field(default_factory=dict)
 
 
-def _nll(gamma: float, sum_log: float, n: int, k_min: int) -> float:
+def _nll(gamma: float, sum_log: float, n: float, k_min: int) -> float:
     return gamma * sum_log + n * np.log(special.zeta(gamma, k_min))
 
 
-def _fit_gamma(sum_log: float, n: int, k_min: int) -> tuple[float, float]:
+def _fit_gamma(sum_log: float, n: float, k_min: int) -> tuple[float, float]:
     """ОМП γ і стандартна похибка (з другої похідної лог-правдоподібності)."""
     res = optimize.minimize_scalar(
         _nll, bounds=GAMMA_BOUNDS, args=(sum_log, n, k_min), method="bounded",
@@ -63,10 +63,13 @@ def _fit_gamma(sum_log: float, n: int, k_min: int) -> tuple[float, float]:
     return g, se
 
 
-def _ks_tail(tail_sorted: np.ndarray, gamma: float, k_min: int) -> float:
-    """KS між емпіричною і модельною CDF хвоста (у точках спостережених значень)."""
-    vals, counts = np.unique(tail_sorted, return_counts=True)
-    emp = np.cumsum(counts) / len(tail_sorted)
+def _ks_tail(
+    tail_sorted: np.ndarray, gamma: float, k_min: int, w: np.ndarray | None = None
+) -> float:
+    """KS між емпіричною (за потреби зваженою) і модельною CDF хвоста."""
+    vals, inv = np.unique(tail_sorted, return_inverse=True)
+    counts = np.bincount(inv, weights=w, minlength=len(vals))
+    emp = np.cumsum(counts) / counts.sum()
     model = 1.0 - special.zeta(gamma, vals + 1) / special.zeta(gamma, k_min)
     emp_left = np.concatenate(([0.0], emp[:-1]))
     model_left = 1.0 - special.zeta(gamma, vals) / special.zeta(gamma, k_min)
@@ -74,20 +77,29 @@ def _ks_tail(tail_sorted: np.ndarray, gamma: float, k_min: int) -> float:
 
 
 def fit_power_law(
-    data: np.ndarray, k_min: int | None = None, min_tail: int = 50, max_candidates: int = 100
+    data: np.ndarray, k_min: int | None = None, min_tail: int = 50, max_candidates: int = 100,
+    weights: np.ndarray | None = None,
 ) -> PowerLawFit:
     """Підгонка дискретного степеневого закону; k_min підбирається, якщо не задано.
 
     Кандидати k_min — спостережені значення, для яких у хвості ≥ min_tail точок
-    (не більше max_candidates, рівномірно за рангом).
+    (не більше max_candidates, рівномірно за рангом). weights — ваги спостережень
+    (напр. 1/π_i для вибірки): зважена псевдоправдоподібність і зважена KS; ваги
+    нормуються до середнього 1, тож похибка γ відповідає кількості точок.
     """
-    x = np.sort(np.asarray(data, dtype=np.int64))
-    x = x[x >= 1]
+    x = np.asarray(data, dtype=np.int64)
+    w = np.ones(len(x)) if weights is None else np.asarray(weights, dtype=np.float64)
+    keep = x >= 1
+    x, w = x[keep], w[keep]
+    order = np.argsort(x, kind="stable")
+    x, w = x[order], w[order]
     n = len(x)
     if n == 0:
         return PowerLawFit(float("nan"), 0, 0, 0, float("nan"), float("nan"))
-    logs = np.log(x)
-    suffix = np.concatenate((np.cumsum(logs[::-1])[::-1], [0.0]))   # suffix[i] = Σ logs[i:]
+    w = w / w.mean()
+    logs = np.log(x) * w
+    suffix = np.concatenate((np.cumsum(logs[::-1])[::-1], [0.0]))   # Σ w·log x від i
+    wsuf = np.concatenate((np.cumsum(w[::-1])[::-1], [0.0]))        # Σ w від i
     if k_min is not None:
         cands = np.array([k_min])
     else:
@@ -104,8 +116,8 @@ def fit_power_law(
         nt = n - i
         if nt < 2:
             continue
-        g, se = _fit_gamma(float(suffix[i]), nt, int(km))
-        ks = _ks_tail(x[i:], g, int(km))
+        g, se = _fit_gamma(float(suffix[i]), float(wsuf[i]), int(km))
+        ks = _ks_tail(x[i:], g, int(km), None if weights is None else w[i:])
         if best is None or ks < best.ks:
             best = PowerLawFit(g, int(km), nt, n, ks, se)
     if best is None:

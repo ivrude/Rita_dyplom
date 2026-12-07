@@ -71,12 +71,15 @@ accepted / rejected / inconclusive, поріг p = 0.1, |z| > 2.
 |---|---|---|---|---|
 | E9 | Паспорт закономірностей | усі графи корпусу | `patterns.csv`; таблиця «граф × закономірність» | скрипт готовий |
 | E10 | Нульові моделі | 100 реалізацій edge_swap і configuration; z-оцінки C, C_avg, r, Q, k_max | `nulls.csv`; що не зводиться до розподілу степенів | скрипт готовий |
-| E11 | Розрізнення типів графів (H1) | синтетичний корпус (ER, BA, WS, LFR); класифікатор на `passport_vector`; перехресна перевірка; кластеризація реальних графів, PCA | точність, матриця помилок | — |
-| E12 | Стійкість до зменшення (H2) | методи × ρ × закономірність: Δθ = θ(S) − θ(G), масштабні криві θ(ρ) | стійкі / залежні від масштабу | — |
-| E13 | Відновлення параметрів за поданням | розширення E5: зважені γ, r, C(k) з вагами poststrat проти naive | RMSE, поправки | — |
+| E11 | Розрізнення типів графів (H1) | синтетичний корпус er/ba/hk/ws/lfr × n ∈ {1000, 2000, 5000} × 10 (`pps.patterns.synthetic`; hk — BA з тріадним замиканням); 16 масштабно-нейтральних ознак паспорта; випадковий ліс, 5-кратна CV × 10; повний профіль проти лише розподілу степенів проти найчастішого класу; перенесення n ≤ 2000 → 5000; реальні графи — найближчий механізм, PCA, кластеризація Ворда | `classify*.csv`, `e11_pca.png`, `e11_real_dendrogram.png` | скрипт готовий |
+| E12 | Стійкість до зменшення (H2, H3) | 5 базових + pps + pps_patterns × ρ ∈ {5, 10, 20, 30 %} × 10 запусків; θ — `pps.patterns.params` (15 параметрів); відхилення S/G − 1 або S − G для знакових | класи stable / predictable / unstable, криві, `e12_<датасет>.png`; H3 — парний Вілкоксон \|dev\| pps проти pps_patterns (`stability_h3.csv`) | скрипт готовий |
+| E13 | Відновлення параметрів за поданням | γ, α, C_avg, r, μ: subgraph (параметри S) проти naive (d_i, t_i з G без ваг) проти poststrat (ваги E5); `pps.estimation.pattern_estimates` | зсув і RMSE (`recovery*.csv`) | скрипт готовий |
 
 ```
 python scripts/download_data.py --corpus                               # корпус E9–E11
 python -m pps.experiments.run_patterns --jobs 2                        # E9 + E10
 python -m pps.experiments.run_patterns --report                        # таблиці з CSV
+python -m pps.experiments.run_classify --jobs 2                        # E11 (після E9 — з реальними)
+python -m pps.experiments.run_stability --jobs 2                       # E12 + H3
+python -m pps.experiments.run_recovery --jobs 2                        # E13
 ```

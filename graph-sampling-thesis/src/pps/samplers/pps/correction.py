@@ -3,7 +3,9 @@
 J(S) = Σ λ_k · d_k / Σ λ_k по «швидких» властивостях:
 - degree, clustering, kcore — KS-відстань між розподілами в G і в S (як у compare_profiles);
 - strata — відстань повної варіації між частками страт у G і в S (м'яка вимога
-  стратифікації: етап 2 дає TV ≈ 0, корекція може відступити від неї, якщо це вигідно).
+  стратифікації: етап 2 дає TV ≈ 0, корекція може відступити від неї, якщо це вигідно);
+- assort, hierarchy — відхилення параметрів закономірностей (варіант pps_patterns, H3):
+  |r(S) − r(G)| / 2 для асортативності та min(1, |α(S) − α(G)|) для C(k) ~ k^−α.
 
 Ходи: «обмін» (вилучити u ∈ S, додати v ∉ S), «вилучення» (u з малим степенем у S),
 «додавання» (v ∉ S). Тож змінюється не лише склад, а й кількість вузлів — за
@@ -23,12 +25,14 @@ from dataclasses import dataclass
 
 import networkx as nx
 import numpy as np
+import scipy.sparse as sp
 
 from pps.samplers._common import IndexedSet, UniformStream
 from pps.samplers.pps.profiling import GraphProfile
 
-FAST_PROPERTIES = ("degree", "clustering", "kcore", "strata")
+FAST_PROPERTIES = ("degree", "clustering", "kcore", "strata", "assort", "hierarchy")
 DEFAULT_PROPERTIES = ("degree", "clustering", "strata")
+PATTERN_PROPERTIES = ("degree", "clustering", "assort", "hierarchy")
 
 
 @dataclass
@@ -63,6 +67,33 @@ def _clustering(deg: np.ndarray, tri: np.ndarray) -> np.ndarray:
     return out
 
 
+def assortativity_sub(sub: sp.csr_array) -> float:
+    """r за симетричною 0/1-матрицею суміжності (степені — у цьому ж графі)."""
+    deg = np.asarray(sub.sum(axis=1)).ravel().astype(np.float64)
+    coo = sp.triu(sub, k=1).tocoo()
+    if coo.nnz < 2:
+        return 0.0
+    x, y = deg[coo.row], deg[coo.col]
+    a, b = float(np.mean(x * y)), float(np.mean((x + y) / 2))
+    c = float(np.mean((x**2 + y**2) / 2))
+    den = c - b * b
+    return (a - b * b) / den if den > 0 else 0.0
+
+
+def hierarchy_alpha(deg: np.ndarray, clust: np.ndarray) -> float:
+    """α у C(k) ~ k^−α: зважений МНК log C(k) від log k (k ≥ 2, C(k) > 0); 0, якщо точок < 3."""
+    mask = deg >= 2
+    ks, inv, counts = np.unique(deg[mask], return_inverse=True, return_counts=True)
+    ck = np.bincount(inv, weights=clust[mask], minlength=len(ks)) / np.maximum(counts, 1)
+    ok = ck > 0
+    if ok.sum() < 3:
+        return 0.0
+    x, y, w = np.log(ks[ok].astype(np.float64)), np.log(ck[ok]), counts[ok].astype(np.float64)
+    xm, ym = np.average(x, weights=w), np.average(y, weights=w)
+    var = float(np.sum(w * (x - xm) ** 2))
+    return -float(np.sum(w * (x - xm) * (y - ym)) / var) if var > 0 else 0.0
+
+
 def _weights(props: Sequence[str], weights: Mapping[str, float] | None) -> dict[str, float]:
     unknown = set(props) - set(FAST_PROPERTIES)
     if unknown or not props:
@@ -93,6 +124,9 @@ class Objective:
         }
         if "kcore" in self.props:
             self.ref["kcore"] = np.sort(gp.kcore)
+        self.r_g = assortativity_sub(gp.adj) if "assort" in self.props else 0.0
+        self.alpha_g = (hierarchy_alpha(gp.degree, gp.clustering)
+                        if "hierarchy" in self.props else 0.0)
 
     def evaluate(self, idx: np.ndarray, deg: np.ndarray, tri: np.ndarray, m: int) -> float:
         j = 0.0
@@ -104,6 +138,11 @@ class Objective:
             elif p == "strata":
                 share = np.bincount(self.gp.strata[idx], minlength=self.gp.n_strata)
                 d = 0.5 * float(np.abs(share / max(1, len(idx)) - self.ref[p]).sum())
+            elif p == "assort":
+                sub = sp.csr_array(self.gp.adj[idx][:, idx])
+                d = abs(assortativity_sub(sub) - self.r_g) / 2.0
+            elif p == "hierarchy":
+                d = min(1.0, abs(hierarchy_alpha(deg, _clustering(deg, tri)) - self.alpha_g))
             else:
                 sub = self.gp.adj[idx][:, idx]
                 core = nx.core_number(nx.from_scipy_sparse_array(sub))

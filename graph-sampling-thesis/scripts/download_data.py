@@ -5,6 +5,7 @@
     python scripts/download_data.py --corpus --large
 """
 import argparse
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -38,13 +39,21 @@ def main() -> None:
     if args.corpus:
         files += [f for f in corpus_files(args.large) if f not in files]
     RAW.mkdir(parents=True, exist_ok=True)
+    failed = []
     for name in files:
         dst = RAW / name
         if dst.exists():
             print(f"skip {name}")
             continue
         print(f"download {name}")
-        urllib.request.urlretrieve(BASE + name, dst)
+        try:
+            urllib.request.urlretrieve(BASE + name, dst)
+        except urllib.error.URLError as exc:
+            print(f"  помилка: {exc}")
+            dst.unlink(missing_ok=True)
+            failed.append(name)
+    if failed:
+        raise SystemExit(f"Не завантажено: {failed}")
 
 
 if __name__ == "__main__":

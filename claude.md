@@ -36,7 +36,13 @@
   G(n,m)), `clustering_degree` (C(k) ~ k^−α), `assort` (r з джекнайф-ДІ, k_nn ~ k^μ),
   `mesoscale` (Q, k-ядра, ущільнення m ~ n^a), `nulls` (erdos_renyi, configuration, edge_swap
   на numba; z-оцінки), `stats` (швидкі статистики через igraph), `passport` (каталог
-  `PATTERNS`, `passport`, `passport_frame`, `verdict_table`, `passport_vector` для E11)
+  `PATTERNS`, `passport`, `passport_frame`, `verdict_table`, `passport_vector` для E11),
+  `params` (`pattern_params` — швидкі θ(G) без нулів, 15 параметрів; `deviation`),
+  `synthetic` (класи er, ba, hk, ws, lfr; k̄ ∈ [6, 16] спільний для всіх класів)
+- `src/pps/estimation.py` також: `pattern_estimates` (E13) — γ, α, C_avg, r, μ за вузлами S
+  з вагами 1/π (вузол несе d_i, t_i з G; r — за ребрами S з вагою w_i w_j)
+- PPS-варіант `pps_patterns` (H3): J = KS(degree) + KS(clustering) + |Δr|/2 + min(1, |Δα|)
+  (`correction.PATTERN_PROPERTIES`; без TV(страт), бо E4 показав, що вона зайва)
 - `src/pps/metrics/` — `profile`, відстані, `compare_profiles` (готово, є тести).
   d_k: degree/clustering/kcore — KS; eff_diameter — |a−b|/max; communities — 1−NMI (Лувен)
   на спільних вузлах; pagerank — (1−Спірмен)/2 на спільних вузлах. D — середнє з вагами λ.
@@ -49,7 +55,8 @@
 - `src/pps/experiments/` — `run_baselines.py` (будь-які методи з `SAMPLERS`),
   `analyze.py` (зведення + тест Вілкоксона з поправкою Холма проти найкращого базового),
   `run_sensitivity.py` (E4), `run_estimators.py` (E5), `run_patterns.py` (E9 + E10 →
-  `patterns.csv`, `nulls.csv`)
+  `patterns.csv`, `nulls.csv`), `run_classify.py` (E11), `run_stability.py` (E12 + H3),
+  `run_recovery.py` (E13)
 - `docs/experiments.md` — план E1–E13 (E9–E13 — з редакції 2)
 - `docs/practical_part.md` — **текст для практичної частини диплома**: після кожного
   експерименту доповнювати його результатами (таблиці з числами, висновки, обмеження)
@@ -105,10 +112,8 @@
 
 ## Наступні кроки (за календарем редакції 2)
 - Тижні 1–2 ✔ модуль `patterns`, corpus.yaml. Узгодити постановку з керівником.
-- Тижні 3–4: `download_data.py --corpus`, E9 + E10 (`run_patterns`), розд. 3.2 practical_part.md
-- Тижні 5–6: синтетичний корпус (ER, BA, WS, LFR) + E11 (`run_classify.py`, H1)
-- Тижні 7–8: E12 (`run_stability.py`: Δθ закономірностей у S_ρ, масштабні криві, H2), E13
-- Тиждень 9: `pps_patterns` — J на параметрах закономірностей у `correction.py` (H3)
+- Тижні 3–9 — код ✔ (run_classify, run_stability, run_recovery, pps_patterns). Лишилось:
+  прогнати E9–E13 і внести результати в practical_part.md (нові розділи 12–16)
 - Тижні 10–11: E7 (стиснення), E8 (масштабованість), інкрементна k-ядерність
 - E2/E3: `run_baselines --methods pps pps_nocorr ... --out results/tables/pps.csv`, потім `analyze`
 - E4 виконано (розд. 10 practical_part.md): k=2–3 оптимальні, страти суттєві, TV(страт) у J зайвий,
@@ -127,6 +132,21 @@
   C(k) і k_nn(k) — зважений МНК у log-log; нуль зі збереженням степенів — 10 подвійних
   обмінів на ребро (numba; `typed.Dict`, бо numba-`set` зациклюється при add/discard).
 - Технічний урок: зависання тестів спричиняв numba-set, а не тривалість тестів (весь набір ≈18 с).
+
+## Виконано (редакція 2, код для тижнів 3–9; 2026-12-07) — для звіту
+- Корпус: 12 графів завантажено. На SNAP файл `loc-brightkite_edges.txt.gz` — з малої літери.
+  Файли cit-HepPh-dates і cit-HepTh-dates на SNAP **ідентичні** (той самий вміст); ID arXiv
+  має вигляд YYMMNNN, тож похибка дати для cit-HepTh ≤ ~1 місяць — згадати як обмеження.
+- E11: синтетичний корпус 5 класів (додано hk = Holme–Kim: той самий розподіл степенів, що
+  ba, але висока кластеризація — перевіряє, чи паспорт бачить більше, ніж степені). Ознаки —
+  масштабно-нейтральні (R/n_tail, log C/C_rand, k_max/k̄...), бо класи мають різні n.
+- E12: класи стійкості stable (|dev| ≤ 0.10, для знакових ≤ 0.05, при ρ ≥ 10 %) /
+  predictable (dev лінійне від log ρ, R² ≥ 0.8, CV ≤ 0.5) / unstable.
+  На тестовому HK-графі (300 вузлів) pps_patterns зробив α і C_avg стабільними — перевірити
+  на реальних даних (H3).
+- E13: три оцінки — subgraph / naive / poststrat; «істина» — та сама процедура на всіх
+  вузлах G (на повному графі збігається з hierarchy_exponent, degree_correlations — є тест).
+- `fit_power_law(weights=...)`: зважена ОМП (ваги нормуються до середнього 1).
 
 ## Виконано (тиждень 3)
 Базові семплери, метрики та `run_baselines.py` → `results/tables/baselines.csv`
