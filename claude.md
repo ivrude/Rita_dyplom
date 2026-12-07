@@ -110,6 +110,20 @@
 - Довгі експерименти запускати з `--jobs 1–2`: фонові прогони з 3–4 процесами
   зупинялися через нестачу пам'яті; є `--resume`.
 
+## Файли результатів (results/tables, results/figures; у git не комітяться)
+Скрипти нічого не друкують у звіт — усі зведення пишуться у файли (друк лише з `--report`).
+- E1–E3: baselines.csv, pps.csv; E4: sensitivity.csv; E5: estimators.csv
+- E9/E10: patterns.csv (довга), nulls.csv (z, колонка n_null: 100 для перших 5 графів,
+  30 для решти), зведення patterns_verdicts.csv, patterns_key.csv, patterns_graphs.csv, nulls_z.csv
+- E11: synthetic_patterns.csv, classify.csv, classify_confusion.csv, classify_importance.csv,
+  classify_real.csv, classify_pca.csv; figures/e11_pca.png, e11_real_dendrogram.png
+- E12: stability.csv, stability_curves/classes/matrix/summary.csv, stability_h3.csv (H3);
+  figures/e12_<датасет>.png
+- E13: recovery.csv, recovery_summary.csv, recovery_overall.csv, recovery_rho10.csv
+- E7: compression.csv, compression_bits/access/samples.csv
+- E8: scalability.csv, scalability_time/memory/complexity.csv; figures/e8_scalability.png
+- Логи прогонів: results/tables/run_*.log
+
 ## Наступні кроки (за календарем редакції 2)
 - Тижні 1–2 ✔ модуль `patterns`, corpus.yaml. Узгодити постановку з керівником.
 - Тижні 3–9 — код ✔ (run_classify, run_stability, run_recovery, pps_patterns). Лишилось:
