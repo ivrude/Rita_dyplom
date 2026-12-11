@@ -1,4 +1,8 @@
-"""Ієрархічність: залежність кластеризації від степеня C(k) ~ k^(−α) (Ravasz, Barabási, 2003).
+"""Ієрархічність кластеризації: C(k) ~ k^(−α) (Ravasz, Barabási, 2003).
+
+Це саме ієрархічність КЛАСТЕРИЗАЦІЇ (локальна кластеризація спадає зі степенем), а не
+ієрархічна організація спільнот (вкладені спільноти, ієрархічна модулярність) — це різні
+явища; останнє в каталог не входить (лише перспектива).
 
 α — зважена МНК-регресія log C(k) на log k (ваги — кількість вузлів зі степенем k), лише
 точки з k ≥ k_min і C(k) > 0.
@@ -64,11 +68,17 @@ def hierarchy_exponent(G: nx.Graph, k_min: int = 2) -> dict[str, Any]:
 
 
 def hierarchy_verdict(h: dict[str, Any], z_clustering: float, z_thr: float = 2.0) -> str:
-    """accepted: ДІ α > 0 і кластеризація значуще вища за нуль (z > z_thr);
-    rejected: ДІ α ≤ 0 або кластеризація не вища за нуль; інакше inconclusive."""
+    """Ієрархічність кластеризації.
+
+    accepted — ДІ α > 0 і C̄ значуще вища за нуль зі збереженням степенів (z > z_thr);
+    rejected — ДІ α ≤ 0 (верхня межа ≤ 0) або C̄ значуще НИЖЧА за нуль (z < −z_thr);
+    inconclusive — решта, зокрема коли z не значуще (H0 не відхилено).
+    """
     lo, hi = h["alpha_ci"]
-    if not (np.isfinite(lo) and np.isfinite(hi)):
-        return "inconclusive"
-    if hi <= 0 or not z_clustering > z_thr:
+    if np.isfinite(hi) and hi <= 0:
         return "rejected"
-    return "accepted" if lo > 0 else "inconclusive"
+    if np.isfinite(z_clustering) and z_clustering < -z_thr:
+        return "rejected"
+    if np.isfinite(lo) and lo > 0 and np.isfinite(z_clustering) and z_clustering > z_thr:
+        return "accepted"
+    return "inconclusive"

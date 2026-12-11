@@ -54,26 +54,33 @@ python -m pps.experiments.run_estimators --jobs 1                      # E5 → 
 ## E9–E13: закономірності (шар 1) і їх відтворення
 
 Корпус — `configs/corpus.yaml`: 12 графів SNAP із 6 доменів (+2 великі, `--large`).
-Каталог закономірностей і критерії — `src/pps/patterns/passport.py`; висновок кожної:
-accepted / rejected / inconclusive, поріг p = 0.1, |z| > 2.
+Каталог закономірностей і критерії — `src/pps/patterns/passport.py`, цілісна методика —
+`docs/methodology.md`. Висновок кожної: accepted / rejected / inconclusive за єдиним
+правилом (після відповіді керівника 2026-12-11): accepted — є докази наявності; rejected —
+є докази проти (z < −2, модель відхилено тестом згоди / LR, ДІ в зоні еквівалентності);
+inconclusive — решта (невідхилення H0 ≠ відсутність закономірності). Поріг p = 0.1, |z| > 2.
 
 | Закономірність | Параметри | Перевірка |
 |---|---|---|
-| heavy_tail / scale_free | γ, k_min, p_gof, R і p проти альтернатив | ОМП дискретного степеневого закону, k_min за KS, бутстреп-критерій згоди; LR-тести (Вуонга) проти експоненційного, логнормального; χ²(1) проти степеневого з відсіканням |
+| heavy_tail | γ, k_min, R і p проти exp | LR-тест Вуонга pl проти експоненційного (ширша властивість розподілу) |
+| scale_free | p_gof, R і p проти lognormal / з відсіканням | ОМП дискретного степеневого закону, k_min за KS, бутстреп-критерій згоди; accepted лише разом із heavy_tail accepted |
 | small_world | σ, C/C_rand, L/L_rand, d_eff | нуль G(n, m); ДІ σ за реалізаціями нуля |
-| hierarchy | α (C(k) ~ k^−α), z(C_avg) | зважений МНК у log-log; кластеризація понад нуль зі збереженням степенів |
-| assortativity | r (джекнайф-ДІ), μ (k_nn ~ k^μ), z(r) | перестановка ребер Маслова–Снеппена |
-| communities | Q Лувена, z(Q) | Q понад нуль і Q ≥ 0.3 |
-| core_periphery | k_max, z(k_max) | k-ядра; глибина понад нуль |
-| densification | a (m ~ n^a) | часові зрізи для cit-* (файли дат SNAP), інакше BFS-префікси (зміщене донизу наближення) |
+| hierarchy | α (C(k) ~ k^−α), z(C_avg) | ієрархічність кластеризації (не спільнот); зважений МНК у log-log; C̄ понад нуль зі збереженням степенів |
+| assortativity | r (джекнайф-ДІ), μ (k_nn ~ k^μ), z(r) | перестановка ребер Маслова–Снеппена; rejected — ДІ r ⊂ (−0.05; 0.05) |
+| communities | Q Лувена, z(Q) | Q понад нуль і Q ≥ 0.3; rejected — z(Q) < −2 |
+| core_periphery | cp_corr, cp_core_frac, z(cp_corr); k_max — описово | модель Боргатті–Евереттa; cp_corr понад нуль зі збереженням степенів |
+| densification | a (m ~ n^a) | лише часові зрізи (cit-*); без дат — inconclusive, у таблицях «–» |
 
 | № | Питання | Постановка | Результат | Стан |
 |---|---|---|---|---|
 | E9 | Паспорт закономірностей | усі графи корпусу | `patterns.csv`; таблиця «граф × закономірність» | скрипт готовий |
-| E10 | Нульові моделі | 100 реалізацій edge_swap і configuration; z-оцінки C, C_avg, r, Q, k_max | `nulls.csv`; що не зводиться до розподілу степенів | скрипт готовий |
+| E10 | Нульові моделі | 100 реалізацій edge_swap і configuration (30 для 7 більших графів); z-оцінки C, C_avg, r, Q, k_max, cp_corr | `nulls.csv`; що не зводиться до розподілу степенів | скрипт готовий |
 | E11 | Розрізнення типів графів (H1) | синтетичний корпус er/ba/hk/ws/lfr × n ∈ {1000, 2000, 5000} × 10 (`pps.patterns.synthetic`; hk — BA з тріадним замиканням); 16 масштабно-нейтральних ознак паспорта; випадковий ліс, 5-кратна CV × 10; повний профіль проти лише розподілу степенів проти найчастішого класу; перенесення n ≤ 2000 → 5000; реальні графи — найближчий механізм, PCA, кластеризація Ворда | `classify*.csv`, `e11_pca.png`, `e11_real_dendrogram.png` | скрипт готовий |
 | E12 | Стійкість до зменшення (H2, H3) | 5 базових + pps + pps_patterns × ρ ∈ {5, 10, 20, 30 %} × 10 запусків; θ — `pps.patterns.params` (15 параметрів); відхилення S/G − 1 або S − G для знакових | класи stable / predictable / unstable, криві, `e12_<датасет>.png`; H3 — парний Вілкоксон \|dev\| pps проти pps_patterns (`stability_h3.csv`) | скрипт готовий |
 | E13 | Відновлення параметрів за поданням | γ, α, C_avg, r, μ: subgraph (параметри S) проти naive (d_i, t_i з G без ваг) проти poststrat (ваги E5); `pps.estimation.pattern_estimates` | зсув і RMSE (`recovery*.csv`) | скрипт готовий |
+
+| E14 | Коректність виявлення на графах із відомими властивостями (категорія «а») | класи er, ba, hk, ws, lfr + cm_pl, cm_ln, assort_pos, assort_neg (r = ±0.25), cp (SBM ядро–периферія) × n ∈ {2000, 5000} × 10; паспорт n_null = 30, n_boot = 50; таблиця істини pos / neg (`run_validation.TRUTH`) | чутливість, специфічність, частка хибних відхилень, ДІ Вілсона (`validation*.csv`) | скрипт готовий |
+| E15 | Великі графи (категорія «в») | com-DBLP, web-NotreDame, roadNet-PA + cm_pl n ∈ {1e5, 3e5, 1e6} (γ = 2.5, k̄ = 8); pps, pps_nocorr, pps_patterns, RN, MHRW, RW; ρ = 10 %, 3 запуски | час і пам'ять етапів, D, частка відтворених θ, RMSE оцінок E13, витрати на корекцію (`large*.csv`) | скрипт готовий |
 
 ```
 python scripts/download_data.py --corpus                               # корпус E9–E11
@@ -82,4 +89,7 @@ python -m pps.experiments.run_patterns --report                        # таб�
 python -m pps.experiments.run_classify --jobs 2                        # E11 (після E9 — з реальними)
 python -m pps.experiments.run_stability --jobs 2                       # E12 + H3
 python -m pps.experiments.run_recovery --jobs 2                        # E13
+python -m pps.experiments.run_validation --jobs 2 --resume             # E14
+python scripts/download_data.py --corpus --large                       # великі графи
+python -m pps.experiments.run_large --resume                           # E15 (1 процес)
 ```

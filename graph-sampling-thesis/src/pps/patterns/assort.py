@@ -60,12 +60,23 @@ def degree_correlations(G: nx.Graph) -> dict[str, Any]:
     return out
 
 
-def assortativity_verdict(a: dict[str, Any], z_r: float, z_thr: float = 2.0) -> str:
-    """accepted: ДІ r не містить 0 і |z| > z_thr відносно перестановки ребер;
-    rejected: ДІ r містить 0; inconclusive: r ≠ 0, але не відрізняється від нуля-моделі."""
+R_EQUIV = 0.05         # зона еквівалентності нулю для r
+
+
+def assortativity_verdict(a: dict[str, Any], z_r: float, z_thr: float = 2.0,
+                          r_equiv: float = R_EQUIV) -> str:
+    """Кореляції степенів (асортативна або дисасортативна змішаність).
+
+    accepted — ДІ r не містить 0 і |z| > z_thr відносно перестановки ребер;
+    rejected — ДІ r повністю в зоні еквівалентності (−r_equiv; r_equiv): є докази, що
+    кореляція практично нульова (тест еквівалентності, а не «ДІ містить 0»);
+    inconclusive — решта.
+    """
     lo, hi = a["r_ci"]
     if not (np.isfinite(lo) and np.isfinite(hi)):
         return "inconclusive"
-    if lo <= 0 <= hi:
+    if -r_equiv < lo and hi < r_equiv:
         return "rejected"
-    return "accepted" if abs(z_r) > z_thr else "inconclusive"
+    if (lo > 0 or hi < 0) and np.isfinite(z_r) and abs(z_r) > z_thr:
+        return "accepted"
+    return "inconclusive"

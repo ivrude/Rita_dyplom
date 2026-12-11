@@ -54,6 +54,10 @@ def test_run_patterns_small(toy_corpus, tmp_path):
     assert set(z["model"]) == {"edge_swap", "configuration"}
     temporal = p[(p.pattern == "densification") & (p.param == "temporal")]
     assert dict(zip(temporal.dataset, temporal.value)) == {"ba": 0.0, "ws": 1.0}
+    assert "cp_corr" in set(z["stat"])
+    vt = rp.verdict_table(p)
+    assert vt.loc["ba", "densification"] == "–"           # без часових даних — не застосовна
+    assert vt.loc["ws", "densification"] != "–"
 
     rp.main(args + ["--resume"])                  # нічого не перераховує й не дублює
     assert len(pd.read_csv(out)) == len(p)

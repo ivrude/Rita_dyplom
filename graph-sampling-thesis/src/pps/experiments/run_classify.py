@@ -46,7 +46,8 @@ FEATURES: tuple[str, ...] = (
     "alpha", "C_avg",                                            # ієрархічність
     "r", "mu",                                                   # кореляції степенів
     "Q", "largest_share",                                        # спільноти
-    "k_max_norm", "top_core_share",                              # ядро й периферія
+    "k_max_norm", "top_core_share",                              # k-ядра (описово)
+    "cp_corr", "cp_core_frac",                                   # ядро–периферія (BE)
 )
 DEGREE_ONLY: tuple[str, ...] = ("gamma", "ks_pl", "tail_share", "R_exp", "R_logn")
 CLASS_LABELS = {"er": "Ердеш–Реньї", "ba": "Барабаші–Альберт", "hk": "Holme–Kim",
@@ -91,6 +92,8 @@ def feature_table(frame: pd.DataFrame) -> pd.DataFrame:
             "largest_share": col("communities", "largest_share"),
             "k_max_norm": col("core_periphery", "k_max") / k_mean,
             "top_core_share": col("core_periphery", "top_core_share"),
+            "cp_corr": col("core_periphery", "cp_corr"),
+            "cp_core_frac": col("core_periphery", "cp_core_frac"),
         })
     return out.replace([np.inf, -np.inf], np.nan)[list(FEATURES)]
 

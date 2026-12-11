@@ -2,7 +2,7 @@
 
 Для кожного графа configs/corpus.yaml:
 - E10: n_null реалізацій кожної нульової моделі (edge_swap, configuration) →
-  z-оцінки C, C_avg, r, Q, k_max → results/tables/nulls.csv;
+  z-оцінки C, C_avg, r, Q, k_max, cp_corr → results/tables/nulls.csv;
 - E9: паспорт Π(G) (pps.patterns.passport; z-оцінки — з першої нульової моделі) →
   results/tables/patterns.csv (довга таблиця: dataset, domain, pattern, verdict, param,
   value, ci_low, ci_high).
@@ -57,7 +57,8 @@ def run_one(
     return frame, pd.DataFrame(null_rows, columns=NULL_COLUMNS), time.perf_counter() - t0
 
 
-KEY_PARAMS = ("gamma", "p_gof", "sigma", "alpha", "C_avg", "r", "Q", "k_max", "a")
+KEY_PARAMS = ("gamma", "p_gof", "sigma", "alpha", "C_avg", "r", "Q", "k_max", "cp_corr",
+              "cp_core_frac", "z_cp", "a")
 
 
 def report(out: Path, nulls_out: Path, verbose: bool = False) -> dict[str, pd.DataFrame]:

@@ -4,13 +4,21 @@
     heavy_tail      — важкохвостий розподіл степенів (степеневий закон проти експоненційного)
     scale_free      — строгий степеневий закон (критерій згоди + альтернативи)
     small_world     — малосвітовість σ (нуль: G(n, m))
-    hierarchy       — C(k) ~ k^−α і кластеризація понад нуль-модель зі збереженням степенів
+    hierarchy       — ієрархічність КЛАСТЕРИЗАЦІЇ: C(k) ~ k^−α і C̄ понад нуль-модель зі
+                      збереженням степенів (не ієрархічна організація спільнот)
     assortativity   — кореляції степенів r, k_nn(k) ~ k^μ
     communities     — модулярність Q понад нуль-модель
-    core_periphery  — глибина k-ядра понад нуль-модель
-    densification   — m ~ n^a, a > 1 (вкладені BFS-префікси)
+    core_periphery  — модель Боргатті–Евереттa: cp_corr понад нуль-модель (k-ядра — описово)
+    densification   — m ~ n^a, a > 1; закономірність розвитку — лише за часовими зрізами
 
-Висновок кожної закономірності — accepted / rejected / inconclusive.
+Висновок кожної закономірності — accepted / rejected / inconclusive за єдиним правилом
+(docs/methodology.md):
+    accepted     — є статистичні докази НАЯВНОСТІ (H0 «закономірності немає» відхилено і
+                   ефект не менший за поріг, де він є);
+    rejected     — є докази ПРОТИ (значуще протилежне відхилення z < −2, модель відхилено
+                   тестом згоди / LR, або ДІ параметра в зоні еквівалентності нулю);
+    inconclusive — решта; невідхилення H0 НЕ є доказом відсутності закономірності.
+Мотиви та ієрархічна модулярність у каталог свідомо не входять (перспективи).
 """
 from __future__ import annotations
 
@@ -40,13 +48,14 @@ from pps.patterns.powerlaw_fit import (
     heavy_tail_verdicts,
 )
 from pps.patterns.smallworld import small_world, small_world_verdict
-from pps.patterns.stats import basic_stats
+from pps.patterns.stats import basic_stats, core_periphery_fit, cp_stats, to_igraph
 
 PATTERNS: tuple[str, ...] = (
     "heavy_tail", "scale_free", "small_world", "hierarchy",
     "assortativity", "communities", "core_periphery", "densification",
 )
 VERDICTS = ("accepted", "rejected", "inconclusive")
+NOT_APPLICABLE = "–"            # ущільнення для графа без часових даних (лише в таблицях)
 Z_THRESHOLD = 2.0
 NAN_CI = (float("nan"), float("nan"))
 
@@ -88,7 +97,11 @@ def passport(
     if null_z is None and need_null:
         null = null_ensemble_stats(G, basic_stats, null_model, n_null, seed)
         null_z = zscores(basic_stats(G, seed), null)
-    null_z = null_z or {}
+    null_z = dict(null_z or {})
+    if "core_periphery" in pats and "cp_corr" not in null_z:
+        # Готові z-оцінки (напр. зі старого nulls.csv) без cp_corr — окремий ансамбль
+        cp_null = null_ensemble_stats(G, cp_stats, null_model, n_null, seed)
+        null_z.update(zscores(cp_stats(G, seed), cp_null))
     out: list[PatternResult] = []
 
     if {"heavy_tail", "scale_free"} & set(pats):
@@ -146,10 +159,12 @@ def passport(
 
     if "core_periphery" in pats:
         k = core_structure(G)
-        z = _z(null_z, "k_max")
+        cp = core_periphery_fit(to_igraph(G))
+        z = _z(null_z, "cp_corr")
         out.append(PatternResult(
             "core_periphery", core_verdict(z, Z_THRESHOLD),
-            {**{key: float(v) for key, v in k.items()}, "z_k_max": z},
+            {"k_max": float(k["k_max"]), "top_core_share": k["top_core_share"],
+             "cp_corr": cp["cp_corr"], "cp_core_frac": cp["cp_core_frac"], "z_cp": z},
         ))
 
     if "densification" in pats:
@@ -174,10 +189,20 @@ def passport_frame(results: list[PatternResult], **ids: Any) -> pd.DataFrame:
 
 
 def verdict_table(frame: pd.DataFrame, index: str = "dataset") -> pd.DataFrame:
-    """Таблиця «граф × закономірність» із висновками (для E9)."""
+    """Таблиця «граф × закономірність» із висновками (для E9).
+
+    Ущільнення — закономірність розвитку: для графів без часових зрізів (temporal = 0)
+    замість висновку ставиться «–» (не застосовна до статичного графа).
+    """
     v = frame.drop_duplicates([index, "pattern"]).pivot(index=index, columns="pattern",
                                                          values="verdict")
-    return v[[p for p in PATTERNS if p in v.columns]]
+    v = v[[p for p in PATTERNS if p in v.columns]]
+    if "densification" in v.columns and "param" in frame.columns:
+        t = frame[(frame["pattern"] == "densification") & (frame["param"] == "temporal")]
+        static = t.loc[t["value"] == 0, index]
+        v = v.astype(object)
+        v.loc[v.index.isin(static), "densification"] = NOT_APPLICABLE
+    return v
 
 
 def passport_vector(results: list[PatternResult]) -> dict[str, float]:

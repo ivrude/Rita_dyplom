@@ -1,4 +1,9 @@
-"""Мезоструктура: спільноти (модулярність Q), ядро й периферія (k-ядра), ущільнення m ~ n^a."""
+"""Мезоструктура: спільноти (модулярність Q), ядро–периферія, ущільнення m ~ n^a.
+
+Ядро–периферія: модель Боргатті–Евереттa (cp_corr, stats.core_periphery_fit); k-ядра —
+лише описові параметри. Ущільнення — закономірність розвитку: висновок лише за часовими
+зрізами.
+"""
 from __future__ import annotations
 
 from collections.abc import Hashable, Mapping
@@ -30,10 +35,18 @@ def community_structure(G: nx.Graph, seed: int = 0) -> dict[str, Any]:
 
 def community_verdict(c: dict[str, Any], z_Q: float, z_thr: float = 2.0,
                       q_min: float = 0.3) -> str:
-    """accepted: Q значуще вища за нуль-модель і Q ≥ q_min; inconclusive: вища, але Q < q_min."""
-    if not z_Q > z_thr:
+    """Спільноти (модулярність Q відносно нуль-моделі зі збереженням степенів).
+
+    accepted — z(Q) > z_thr і Q ≥ q_min (є докази наявності й ефект не менший за поріг);
+    rejected — z(Q) < −z_thr (Q значуще НИЖЧА за нуль — докази проти);
+    inconclusive — решта: H0 не відхилено (|z| ≤ z_thr) або Q < q_min. Невідхилення H0 не є
+    доказом відсутності спільнот.
+    """
+    if not np.isfinite(z_Q):
+        return "inconclusive"
+    if z_Q < -z_thr:
         return "rejected"
-    return "accepted" if c["Q"] >= q_min else "inconclusive"
+    return "accepted" if z_Q > z_thr and c["Q"] >= q_min else "inconclusive"
 
 
 def core_structure(G: nx.Graph) -> dict[str, Any]:
@@ -47,9 +60,18 @@ def core_structure(G: nx.Graph) -> dict[str, Any]:
             "top_core_share": float(np.mean(core == k_max))}
 
 
-def core_verdict(z_kmax: float, z_thr: float = 2.0) -> str:
-    """accepted: найглибше ядро значуще глибше, ніж у нуль-моделі з тими самими степенями."""
-    return "accepted" if z_kmax > z_thr else "rejected"
+def core_verdict(z_cp: float, z_thr: float = 2.0) -> str:
+    """Ядро–периферія за моделлю Боргатті–Евереттa (cp_corr, див. stats.core_periphery_fit).
+
+    accepted — z(cp_corr) > z_thr відносно нуль-моделі зі збереженням степенів;
+    rejected — z(cp_corr) < −z_thr; inconclusive — решта (H0 не відхилено). Глибина k-ядра
+    сама по собі доказом не є (лише описовий параметр).
+    """
+    if not np.isfinite(z_cp):
+        return "inconclusive"
+    if z_cp > z_thr:
+        return "accepted"
+    return "rejected" if z_cp < -z_thr else "inconclusive"
 
 
 def bfs_growth_series(
@@ -148,6 +170,13 @@ def densification(
 
 
 def densification_verdict(d: dict[str, Any]) -> str:
+    """Ущільнення — закономірність розвитку, тож висновок лише за часовими зрізами.
+
+    accepted — ДІ a > 1; rejected — верхня межа ДІ a < 1; без часових даних
+    (method != "temporal", напр. BFS-префікси) — завжди inconclusive.
+    """
+    if d.get("method") != "temporal":
+        return "inconclusive"
     lo, hi = d["a_ci"]
     if not (np.isfinite(lo) and np.isfinite(hi)):
         return "inconclusive"

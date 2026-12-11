@@ -278,9 +278,12 @@ def heavy_tail_verdicts(
 ) -> tuple[str, str]:
     """Висновки (важкий хвіст, строгий степеневий закон): accepted / rejected / inconclusive.
 
-    Важкий хвіст: степеневий закон значуще кращий за експоненційний — прийнято;
-    значуще гірший — відхилено. Строгий степеневий закон: p_gof < threshold — відхилено;
-    інакше прийнято, якщо жодна альтернатива не значуще краща.
+    Важкий хвіст (ширша властивість розподілу): степеневий закон значуще кращий за
+    експоненційний — accepted; значуще гірший — rejected; інакше inconclusive.
+    Строгий степеневий закон (конкретна модель): p_gof < threshold — rejected; accepted лише
+    якщо p_gof ≥ threshold, важкий хвіст accepted і жодна альтернатива не значуще краща;
+    інакше inconclusive (p_gof ≥ threshold саме по собі — «модель не відхилено», а не
+    підтвердження).
     """
     exp = comps.get("exponential")
     if exp is None or not np.isfinite(exp.R):
@@ -293,7 +296,7 @@ def heavy_tail_verdicts(
         sf = "inconclusive"
     elif p_gof < threshold:
         sf = "rejected"
-    elif any(c.R < 0 and c.p < threshold for c in comps.values() if np.isfinite(c.R)):
+    elif heavy != "accepted" or any(c.R < 0 and c.p < threshold for c in comps.values() if np.isfinite(c.R)):
         sf = "inconclusive"
     else:
         sf = "accepted"
